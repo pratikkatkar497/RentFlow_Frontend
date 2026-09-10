@@ -1,0 +1,278 @@
+.edit-lease-page {
+    min-height: 100vh;
+    padding: 32px;
+    background: #f8fafc;
+}
+
+.edit-lease-header {
+    max-width: 900px;
+    margin: 0 auto 28px;
+}
+
+.edit-lease-back-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 18px;
+}
+
+.edit-lease-back-btn:hover {
+    color: #1d4ed8;
+}
+
+.edit-lease-header h1 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.edit-lease-header p {
+    margin: 7px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.edit-lease-form {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.edit-lease-section {
+    margin-bottom: 20px;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
+
+.edit-section-heading {
+    margin-bottom: 22px;
+}
+
+.edit-section-heading h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.edit-section-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.edit-readonly-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.edit-readonly-item {
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.edit-readonly-item span {
+    display: block;
+    margin-bottom: 6px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.edit-readonly-item strong {
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.edit-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.edit-form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.edit-form-group label {
+    margin-bottom: 7px;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.edit-form-group label span {
+    margin-left: 4px;
+    color: #dc2626;
+}
+
+.edit-form-group input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.edit-form-group input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.edit-input-prefix {
+    position: relative;
+}
+
+.edit-input-prefix span {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.edit-input-prefix input {
+    padding-left: 30px;
+}
+
+.edit-field-error {
+    margin-top: 6px;
+    color: #dc2626;
+    font-size: 12px;
+}
+
+.edit-lease-error {
+    max-width: 900px;
+    margin: 0 auto 20px;
+    padding: 12px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+}
+
+.edit-lease-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 4px 0 30px;
+}
+
+.edit-cancel-btn,
+.edit-save-btn {
+    min-width: 130px;
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.edit-cancel-btn {
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+}
+
+.edit-cancel-btn:hover {
+    background: #f8fafc;
+}
+
+.edit-save-btn {
+    border: none;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.edit-save-btn:hover {
+    background: #1d4ed8;
+}
+
+.edit-cancel-btn:disabled,
+.edit-save-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.edit-lease-loading,
+.edit-lease-error-card {
+    max-width: 600px;
+    margin: 80px auto;
+    padding: 40px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    text-align: center;
+}
+
+.edit-lease-loading {
+    color: #64748b;
+}
+
+.edit-lease-error-card h2 {
+    margin: 0 0 10px;
+    color: #0f172a;
+}
+
+.edit-lease-error-card p {
+    margin: 0 0 24px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.edit-lease-error-card button {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+
+    .edit-lease-page {
+        padding: 20px 16px;
+    }
+
+    .edit-lease-header h1 {
+        font-size: 25px;
+    }
+
+    .edit-lease-section {
+        padding: 20px;
+    }
+
+    .edit-readonly-grid,
+    .edit-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-lease-actions {
+        flex-direction: column-reverse;
+    }
+
+    .edit-cancel-btn,
+    .edit-save-btn {
+        width: 100%;
+    }
+}

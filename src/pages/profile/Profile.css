@@ -1,0 +1,1672 @@
+
+/* =========================================================
+   RENTFLOW - PROFILE PAGE
+   Shared Profile UI for OWNER / MANAGER / TENANT
+   ========================================================= */
+
+.profile-page {
+    min-height: 100%;
+    padding: 28px 32px 40px;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
+
+.profile-page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+
+    margin-bottom: 24px;
+}
+
+.profile-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    margin-bottom: 8px;
+
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.profile-breadcrumb strong {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.profile-page-header h1 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.profile-page-header p {
+    margin: 5px 0 0;
+
+    color: #64748b;
+
+    font-size: 14px;
+}
+
+.profile-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+.profile-primary-button,
+.profile-secondary-button,
+.profile-change-password-button,
+.profile-link-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.profile-primary-button {
+    min-height: 42px;
+    padding: 0 16px;
+
+    border: 1px solid #2563eb;
+    border-radius: 9px;
+
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.profile-primary-button:hover:not(:disabled) {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+}
+
+.profile-primary-button:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.profile-secondary-button {
+    min-height: 42px;
+    padding: 0 15px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #475569;
+}
+
+.profile-secondary-button:hover:not(:disabled) {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.profile-primary-button:disabled,
+.profile-secondary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-primary-button:focus-visible,
+.profile-secondary-button:focus-visible,
+.profile-change-password-button:focus-visible,
+.profile-link-button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.16);
+    outline-offset: 2px;
+}
+
+/* =========================================================
+   ALERT
+   ========================================================= */
+
+.profile-alert {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    margin-bottom: 20px;
+    padding: 13px 16px;
+
+    border-radius: 10px;
+
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.profile-alert.error {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.profile-alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #dc2626;
+    color: #ffffff;
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* =========================================================
+   MAIN GRID
+   ========================================================= */
+
+.profile-main-grid {
+    display: grid;
+
+    grid-template-columns:
+        minmax(300px, 0.8fr)
+        minmax(420px, 1.2fr);
+
+    gap: 24px;
+
+    max-width: 1200px;
+}
+
+/* =========================================================
+   CARD
+   ========================================================= */
+
+.profile-card {
+    min-width: 0;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    background: #ffffff;
+
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.03);
+
+    overflow: hidden;
+}
+
+.profile-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 21px 24px;
+
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.profile-card-header h2 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.profile-card-header p {
+    margin: 5px 0 0;
+
+    color: #64748b;
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* =========================================================
+   PROFILE IDENTITY
+   ========================================================= */
+
+.profile-identity-card {
+    align-self: start;
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+
+    padding: 28px 24px 24px;
+}
+
+.profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 76px;
+    height: 76px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #dbeafe;
+    color: #1d4ed8;
+
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.profile-identity-info {
+    min-width: 0;
+}
+
+.profile-identity-info h2 {
+    margin: 0 0 6px;
+
+    color: #0f172a;
+
+    font-size: 20px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+.profile-role {
+    display: inline-flex;
+
+    margin-bottom: 5px;
+
+    color: #2563eb;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-email {
+    display: block;
+
+    color: #64748b;
+
+    font-size: 13px;
+
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   ACCOUNT STATUS
+   ========================================================= */
+
+.profile-account-status {
+    padding: 0 24px 20px;
+}
+
+.profile-status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    padding: 7px 10px;
+
+    border-radius: 8px;
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.profile-status-indicator span {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: currentColor;
+}
+
+.profile-status-indicator.active {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.profile-status-indicator.inactive {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+/* =========================================================
+   SECURITY CARD
+   ========================================================= */
+
+.profile-security-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+
+    margin: 0 24px 18px;
+    padding: 14px;
+
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+
+    background: #eff6ff;
+}
+
+.profile-security-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    flex-shrink: 0;
+
+    border-radius: 8px;
+
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.profile-security-card strong {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: #1e3a8a;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.profile-security-card p {
+    margin: 0;
+
+    color: #1e40af;
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* =========================================================
+   CHANGE PASSWORD
+   ========================================================= */
+
+.profile-change-password-button {
+    width: calc(100% - 48px);
+
+    min-height: 42px;
+
+    margin: 0 24px 24px;
+    padding: 0 15px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #334155;
+}
+
+.profile-change-password-button:hover {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+    color: #2563eb;
+}
+
+/* =========================================================
+   PERSONAL INFORMATION
+   ========================================================= */
+
+.profile-information-grid {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 0;
+
+    padding: 8px 24px 20px;
+}
+
+.profile-information-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    min-width: 0;
+
+    padding: 17px 10px 17px 0;
+}
+
+.profile-information-item:nth-child(odd) {
+    border-right: 1px solid #f1f5f9;
+    padding-right: 20px;
+}
+
+.profile-information-item:nth-child(even) {
+    padding-left: 20px;
+}
+
+.profile-information-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    flex-shrink: 0;
+
+    border-radius: 8px;
+
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.profile-information-item > div:last-child {
+    min-width: 0;
+}
+
+.profile-information-item span {
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: #64748b;
+
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.profile-information-item strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   ACCOUNT INFORMATION
+   ========================================================= */
+
+.profile-account-list {
+    padding: 7px 24px 18px;
+}
+
+.profile-account-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+
+    min-height: 49px;
+
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.profile-account-row:last-child {
+    border-bottom: none;
+}
+
+.profile-account-label {
+    color: #64748b;
+
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.profile-account-value {
+    max-width: 60%;
+
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+.profile-role-badge {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 5px 9px;
+
+    border-radius: 7px;
+
+    background: #eff6ff;
+    color: #2563eb;
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.profile-account-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-account-status span {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: currentColor;
+}
+
+.profile-account-status.active {
+    color: #16a34a;
+}
+
+.profile-account-status.inactive {
+    color: #dc2626;
+}
+
+/* =========================================================
+   TENANT SECTION
+   ========================================================= */
+
+.profile-tenant-section {
+    max-width: 1200px;
+
+    margin-top: 28px;
+}
+
+.profile-section-heading {
+    margin-bottom: 16px;
+}
+
+.profile-section-heading h2 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.profile-section-heading p {
+    margin: 5px 0 0;
+
+    color: #64748b;
+
+    font-size: 13px;
+}
+
+.profile-tenant-grid {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 24px;
+}
+
+/* =========================================================
+   CARD TITLE + ICON
+   ========================================================= */
+
+.profile-card-title-with-icon {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    min-width: 0;
+}
+
+.profile-section-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 38px;
+    height: 38px;
+
+    flex-shrink: 0;
+
+    border-radius: 9px;
+}
+
+.profile-section-icon.property {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.profile-section-icon.lease {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.profile-section-icon.organization {
+    background: #f5f3ff;
+    color: #7c3aed;
+}
+
+/* =========================================================
+   PROPERTY CONTENT
+   ========================================================= */
+
+.profile-rental-content {
+    padding: 22px 24px 24px;
+}
+
+.profile-rental-property-name {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+
+    margin-bottom: 20px;
+}
+
+.profile-rental-property-name h3 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 18px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+.profile-rental-property-name span {
+    flex-shrink: 0;
+
+    padding: 5px 8px;
+
+    border-radius: 7px;
+
+    background: #f1f5f9;
+    color: #475569;
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.profile-rental-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    margin-bottom: 20px;
+
+    color: #64748b;
+}
+
+.profile-rental-address > svg {
+    flex-shrink: 0;
+
+    margin-top: 2px;
+
+    color: #2563eb;
+}
+
+.profile-rental-address div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-rental-address strong {
+    color: #334155;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-rental-address span {
+    color: #64748b;
+
+    font-size: 12px;
+}
+
+.profile-rental-stats {
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    margin-bottom: 20px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+
+    overflow: hidden;
+}
+
+.profile-rental-stats > div {
+    min-width: 0;
+
+    padding: 13px;
+
+    border-right: 1px solid #e2e8f0;
+}
+
+.profile-rental-stats > div:last-child {
+    border-right: none;
+}
+
+.profile-rental-stats span {
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: #64748b;
+
+    font-size: 11px;
+}
+
+.profile-rental-stats strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   LINK BUTTON
+   ========================================================= */
+
+.profile-link-button {
+    border: none;
+
+    padding: 0;
+
+    background: transparent;
+    color: #2563eb;
+
+    font-size: 13px;
+}
+
+.profile-link-button:hover {
+    color: #1d4ed8;
+}
+
+.profile-arrow-right {
+    transform: rotate(180deg);
+}
+
+/* =========================================================
+   NO RENTAL STATE
+   ========================================================= */
+
+.profile-no-rental-state {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+
+    padding: 40px 24px;
+
+    text-align: center;
+}
+
+.profile-no-rental-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 48px;
+    height: 48px;
+
+    margin-bottom: 13px;
+
+    border-radius: 50%;
+
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.profile-no-rental-state h3 {
+    margin: 0 0 6px;
+
+    color: #334155;
+
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.profile-no-rental-state p {
+    max-width: 300px;
+
+    margin: 0;
+
+    color: #94a3b8;
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* =========================================================
+   LEASE CONTENT
+   ========================================================= */
+
+.profile-lease-content {
+    padding: 22px 24px 24px;
+}
+
+.profile-lease-property {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+
+    border-bottom: 1px solid #f1f5f9;
+
+    color: #16a34a;
+}
+
+.profile-lease-property div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    min-width: 0;
+}
+
+.profile-lease-property span {
+    color: #64748b;
+
+    font-size: 11px;
+}
+
+.profile-lease-property strong {
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+.profile-lease-dates {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin-bottom: 16px;
+}
+
+.profile-lease-dates > div {
+    padding: 12px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+}
+
+.profile-lease-dates span {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: #64748b;
+
+    font-size: 11px;
+}
+
+.profile-lease-dates strong {
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =========================================================
+   LEASE STATUS
+   ========================================================= */
+
+.profile-status-badge {
+    display: inline-flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+    padding: 5px 9px;
+
+    border-radius: 7px;
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.profile-status-success {
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.profile-status-warning {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.profile-status-danger {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.profile-status-neutral {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+/* =========================================================
+   LEASE FINANCIAL
+   ========================================================= */
+
+.profile-lease-financial {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin-bottom: 20px;
+}
+
+.profile-lease-financial > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    min-width: 0;
+
+    padding: 12px;
+
+    border-radius: 9px;
+
+    background: #f8fafc;
+}
+
+.profile-financial-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+
+    flex-shrink: 0;
+
+    border-radius: 8px;
+
+    background: #ffffff;
+    color: #2563eb;
+}
+
+.profile-lease-financial > div > div:last-child {
+    min-width: 0;
+}
+
+.profile-lease-financial span {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: #64748b;
+
+    font-size: 10px;
+}
+
+.profile-lease-financial strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =========================================================
+   LEASE VALIDITY
+   ========================================================= */
+
+.profile-lease-validity {
+    margin-bottom: 20px;
+}
+
+.profile-lease-validity-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin-bottom: 8px;
+}
+
+.profile-lease-validity-header span {
+    color: #64748b;
+
+    font-size: 11px;
+}
+
+.profile-lease-validity-header strong {
+    color: #334155;
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.profile-progress {
+    width: 100%;
+    height: 7px;
+
+    border-radius: 10px;
+
+    background: #e2e8f0;
+
+    overflow: hidden;
+}
+
+.profile-progress-bar {
+    height: 100%;
+
+    border-radius: inherit;
+
+    background: #2563eb;
+
+    transition: width 0.4s ease;
+}
+
+/* =========================================================
+   ROLE INFORMATION
+   ========================================================= */
+
+.profile-role-information {
+    max-width: 1200px;
+
+    margin-top: 24px;
+}
+
+.profile-role-information-content {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 20px;
+
+    padding: 22px 24px;
+}
+
+.profile-role-info-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    padding: 14px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+
+    color: #7c3aed;
+}
+
+.profile-role-info-item > div {
+    min-width: 0;
+}
+
+.profile-role-info-item span {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: #64748b;
+
+    font-size: 11px;
+}
+
+.profile-role-info-item strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   TENANT QUICK ACTIONS
+   ========================================================= */
+
+.profile-tenant-actions {
+    margin-top: 24px;
+}
+
+.profile-quick-actions {
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 12px;
+
+    padding: 20px 24px 24px;
+}
+
+.profile-quick-actions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-height: 44px;
+
+    padding: 0 12px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #475569;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.profile-quick-actions button:hover {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.profile-quick-actions button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.16);
+    outline-offset: 2px;
+}
+
+/* =========================================================
+   STATE CARD
+   ========================================================= */
+
+.profile-state-card {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+
+    max-width: 560px;
+
+    margin: 70px auto;
+    padding: 42px 30px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    background: #ffffff;
+
+    text-align: center;
+}
+
+.profile-state-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 56px;
+    height: 56px;
+
+    margin-bottom: 16px;
+
+    border-radius: 50%;
+
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.profile-state-icon.error {
+    background: #fef2f2;
+    color: #dc2626;
+
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.profile-state-card h2 {
+    margin: 0 0 8px;
+
+    color: #0f172a;
+
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.profile-state-card p {
+    max-width: 430px;
+
+    margin: 0 0 22px;
+
+    color: #64748b;
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   LOADING / SKELETON
+   ========================================================= */
+
+.profile-loading-header {
+    max-width: 1200px;
+
+    margin-bottom: 24px;
+}
+
+.profile-loading-grid {
+    display: grid;
+
+    grid-template-columns:
+        minmax(300px, 0.8fr)
+        minmax(420px, 1.2fr);
+
+    gap: 24px;
+
+    max-width: 1200px;
+}
+
+.profile-skeleton {
+    border-radius: 8px;
+
+    background: linear-gradient(
+        90deg,
+        #f1f5f9 25%,
+        #e2e8f0 50%,
+        #f1f5f9 75%
+    );
+
+    background-size: 200% 100%;
+
+    animation: profile-skeleton-animation 1.5s ease-in-out infinite;
+}
+
+.skeleton-small {
+    width: 90px;
+    height: 13px;
+
+    margin-bottom: 12px;
+}
+
+.skeleton-title {
+    width: 190px;
+    height: 29px;
+
+    margin-bottom: 8px;
+}
+
+.skeleton-subtitle {
+    width: 250px;
+    height: 14px;
+}
+
+.profile-skeleton-avatar {
+    width: 76px;
+    height: 76px;
+
+    margin: 28px 24px 24px;
+
+    border-radius: 50%;
+}
+
+.skeleton-line {
+    width: calc(100% - 48px);
+    height: 45px;
+
+    margin: 0 24px 12px;
+}
+
+.skeleton-section-title {
+    width: 180px;
+    height: 20px;
+
+    margin: 22px 24px;
+}
+
+@keyframes profile-skeleton-animation {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* =========================================================
+   SPINNER
+   ========================================================= */
+
+.profile-spinner {
+    animation: profile-spin 0.8s linear infinite;
+}
+
+@keyframes profile-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1050px) {
+
+    .profile-page {
+        padding: 24px;
+    }
+
+    .profile-main-grid {
+        grid-template-columns: 1fr;
+        max-width: 850px;
+    }
+
+    .profile-tenant-section,
+    .profile-role-information {
+        max-width: 850px;
+    }
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 700px) {
+
+    .profile-page {
+        padding: 18px 14px 30px;
+    }
+
+    .profile-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 17px;
+
+        margin-bottom: 20px;
+    }
+
+    .profile-page-header h1 {
+        font-size: 24px;
+    }
+
+    .profile-header-actions {
+        width: 100%;
+    }
+
+    .profile-header-actions button {
+        flex: 1;
+    }
+
+    .profile-main-grid {
+        gap: 16px;
+    }
+
+    .profile-card {
+        border-radius: 12px;
+    }
+
+    .profile-card-header {
+        padding: 18px;
+    }
+
+    .profile-identity {
+        padding: 22px 18px;
+    }
+
+    .profile-avatar {
+        width: 62px;
+        height: 62px;
+
+        font-size: 21px;
+    }
+
+    .profile-identity-info h2 {
+        font-size: 18px;
+    }
+
+    .profile-account-status {
+        padding: 0 18px 18px;
+    }
+
+    .profile-security-card {
+        margin: 0 18px 16px;
+    }
+
+    .profile-change-password-button {
+        width: calc(100% - 36px);
+
+        margin: 0 18px 18px;
+    }
+
+    .profile-information-grid {
+        grid-template-columns: 1fr;
+
+        padding: 5px 18px 14px;
+    }
+
+    .profile-information-item,
+    .profile-information-item:nth-child(odd),
+    .profile-information-item:nth-child(even) {
+        padding: 14px 0;
+
+        border-right: none;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .profile-information-item:last-child {
+        border-bottom: none;
+    }
+
+    .profile-account-list {
+        padding: 5px 18px 14px;
+    }
+
+    .profile-account-row {
+        align-items: flex-start;
+
+        padding: 13px 0;
+    }
+
+    .profile-account-value {
+        max-width: 55%;
+    }
+
+    .profile-tenant-section {
+        margin-top: 22px;
+    }
+
+    .profile-section-heading h2 {
+        font-size: 18px;
+    }
+
+    .profile-tenant-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .profile-rental-content,
+    .profile-lease-content {
+        padding: 18px;
+    }
+
+    .profile-rental-property-name {
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .profile-rental-property-name span {
+        align-self: flex-start;
+    }
+
+    .profile-rental-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-rental-stats > div {
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .profile-rental-stats > div:last-child {
+        border-bottom: none;
+    }
+
+    .profile-lease-dates,
+    .profile-lease-financial {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-role-information {
+        margin-top: 16px;
+    }
+
+    .profile-role-information-content {
+        grid-template-columns: 1fr;
+
+        padding: 18px;
+    }
+
+    .profile-tenant-actions {
+        margin-top: 16px;
+    }
+
+    .profile-quick-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        padding: 16px 18px 18px;
+    }
+
+    .profile-state-card {
+        margin: 35px auto;
+        padding: 34px 20px;
+    }
+}
+
+/* =========================================================
+   SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 420px) {
+
+    .profile-page {
+        padding: 15px 10px 24px;
+    }
+
+    .profile-page-header h1 {
+        font-size: 22px;
+    }
+
+    .profile-header-actions {
+        flex-direction: column;
+    }
+
+    .profile-header-actions button {
+        width: 100%;
+    }
+
+    .profile-identity {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .profile-avatar {
+        width: 58px;
+        height: 58px;
+    }
+
+    .profile-account-row {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .profile-account-value {
+        max-width: 100%;
+
+        text-align: left;
+    }
+
+    .profile-quick-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-lease-validity-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+    }
+}
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .profile-primary-button,
+    .profile-secondary-button,
+    .profile-change-password-button,
+    .profile-link-button,
+    .profile-quick-actions button {
+        transition: none;
+    }
+
+    .profile-spinner,
+    .profile-skeleton {
+        animation: none;
+    }
+
+    .profile-progress-bar {
+        transition: none;
+    }
+}
+

@@ -1,0 +1,583 @@
+.maintenance-create-page {
+    min-height: 100%;
+    padding: 28px 32px 40px;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+/* =========================
+   HEADER
+========================= */
+
+.maintenance-create-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.maintenance-breadcrumb {
+    margin-bottom: 8px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.maintenance-create-header h1 {
+    margin: 0;
+    font-size: 28px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.maintenance-create-header p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* =========================
+   ALERTS
+========================= */
+
+.maintenance-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    border: 1px solid;
+    border-radius: 10px;
+}
+
+.maintenance-alert-error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.maintenance-alert-success {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.maintenance-alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.maintenance-alert-error .maintenance-alert-icon {
+    background: #fee2e2;
+}
+
+.maintenance-alert-success .maintenance-alert-icon {
+    background: #dcfce7;
+}
+
+.maintenance-alert strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 14px;
+}
+
+.maintenance-alert p {
+    margin: 0;
+    font-size: 13px;
+}
+
+/* =========================
+   FORM CARD
+========================= */
+
+.maintenance-create-form {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.maintenance-form-card {
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.maintenance-form-card-header {
+    padding: 22px 24px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.maintenance-form-card-header h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.maintenance-form-card-header p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.maintenance-form-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 20px;
+    padding: 24px;
+}
+
+/* =========================
+   FORM FIELDS
+========================= */
+
+.maintenance-form-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.maintenance-form-group.full-width {
+    grid-column: 1 / -1;
+}
+
+.maintenance-form-group label {
+    margin-bottom: 8px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.required {
+    margin-left: 3px;
+    color: #dc2626;
+}
+
+.label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.label-row label {
+    margin-bottom: 8px;
+}
+
+.character-count {
+    margin-bottom: 8px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.maintenance-form-group input,
+.maintenance-form-group select,
+.maintenance-form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 14px;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.maintenance-form-group input,
+.maintenance-form-group select {
+    height: 44px;
+}
+
+.maintenance-form-group textarea {
+    min-height: 140px;
+    resize: vertical;
+    line-height: 1.55;
+}
+
+.maintenance-form-group input::placeholder,
+.maintenance-form-group textarea::placeholder {
+    color: #94a3b8;
+}
+
+.maintenance-form-group input:focus,
+.maintenance-form-group select:focus,
+.maintenance-form-group textarea:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.maintenance-form-group input:disabled,
+.maintenance-form-group select:disabled,
+.maintenance-form-group textarea:disabled {
+    cursor: not-allowed;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.maintenance-form-group .input-error {
+    border-color: #dc2626;
+}
+
+.maintenance-form-group .input-error:focus {
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.field-error {
+    margin-top: 6px;
+    color: #dc2626;
+    font-size: 12px;
+}
+
+.field-help {
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* =========================
+   INFO CARD
+========================= */
+
+.maintenance-info-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    max-width: 1000px;
+    margin: 18px auto 0;
+    padding: 18px 20px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+}
+
+.maintenance-info-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #2563eb;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.maintenance-info-card h3 {
+    margin: 0 0 5px;
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.maintenance-info-card p {
+    margin: 0;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.maintenance-status-flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.maintenance-status-flow span {
+    color: #1d4ed8;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* =========================
+   ACTIONS
+========================= */
+
+.maintenance-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    max-width: 1000px;
+    margin: 20px auto 0;
+}
+
+.maintenance-secondary-btn,
+.maintenance-cancel-btn,
+.maintenance-submit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.1s ease;
+}
+
+.maintenance-secondary-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+
+.maintenance-secondary-btn:hover:not(:disabled),
+.maintenance-cancel-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.maintenance-cancel-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+
+.maintenance-submit-btn {
+    gap: 8px;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.maintenance-submit-btn:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.maintenance-submit-btn:active:not(:disabled),
+.maintenance-secondary-btn:active:not(:disabled),
+.maintenance-cancel-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.maintenance-submit-btn:disabled,
+.maintenance-secondary-btn:disabled,
+.maintenance-cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================
+   LOADING
+========================= */
+
+.maintenance-create-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 450px;
+    text-align: center;
+}
+
+.maintenance-spinner {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 18px;
+    border: 3px solid #dbeafe;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: maintenanceSpin 0.8s linear infinite;
+}
+
+.maintenance-create-loading h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 16px;
+}
+
+.maintenance-create-loading p {
+    margin: 7px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.button-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: maintenanceSpin 0.7s linear infinite;
+}
+
+@keyframes maintenanceSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================
+   NO PROPERTY
+========================= */
+
+.maintenance-no-property {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    max-width: 620px;
+    min-height: 350px;
+    margin: 40px auto;
+    padding: 40px;
+    text-align: center;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
+
+.maintenance-no-property-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.maintenance-no-property h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 19px;
+}
+
+.maintenance-no-property p {
+    max-width: 440px;
+    margin: 8px 0 20px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* =========================
+   TABLET
+========================= */
+
+@media (max-width: 900px) {
+    .maintenance-create-page {
+        padding: 24px 20px 32px;
+    }
+}
+
+/* =========================
+   MOBILE
+========================= */
+
+@media (max-width: 640px) {
+    .maintenance-create-page {
+        padding: 20px 14px 30px;
+    }
+
+    .maintenance-create-header {
+        flex-direction: column;
+        margin-bottom: 20px;
+    }
+
+    .maintenance-create-header h1 {
+        font-size: 23px;
+    }
+
+    .maintenance-create-header p {
+        font-size: 13px;
+    }
+
+    .maintenance-create-header .maintenance-secondary-btn {
+        width: 100%;
+    }
+
+    .maintenance-form-body {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 18px;
+    }
+
+    .maintenance-form-group.full-width {
+        grid-column: auto;
+    }
+
+    .maintenance-form-card-header {
+        padding: 18px;
+    }
+
+    .maintenance-info-card {
+        margin-top: 14px;
+        padding: 16px;
+    }
+
+    .maintenance-status-flow {
+        gap: 5px;
+    }
+
+    .maintenance-form-actions {
+        flex-direction: column-reverse;
+        gap: 9px;
+        margin-top: 16px;
+    }
+
+    .maintenance-form-actions button {
+        width: 100%;
+    }
+
+    .maintenance-no-property {
+        min-height: 300px;
+        margin: 25px auto;
+        padding: 25px 18px;
+    }
+}
+
+/* =========================
+   SMALL MOBILE
+========================= */
+
+@media (max-width: 400px) {
+    .maintenance-create-page {
+        padding: 16px 10px 24px;
+    }
+
+    .maintenance-create-header h1 {
+        font-size: 21px;
+    }
+
+    .maintenance-form-body {
+        padding: 15px;
+    }
+
+    .maintenance-form-card-header {
+        padding: 16px;
+    }
+
+    .maintenance-form-group input,
+    .maintenance-form-group select,
+    .maintenance-form-group textarea {
+        font-size: 13px;
+    }
+}

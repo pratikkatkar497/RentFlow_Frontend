@@ -1,0 +1,197 @@
+.create-owner-page {
+    padding: 28px;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.create-owner-header {
+    margin-bottom: 24px;
+}
+
+.back-button {
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin-bottom: 14px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.create-owner-header h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+.create-owner-header p {
+    margin: 8px 0 0;
+    color: #6b7280;
+}
+
+.create-owner-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    padding: 28px;
+}
+
+.create-owner-error {
+    padding: 13px 15px;
+    margin-bottom: 22px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+}
+
+.form-section {
+    margin-bottom: 28px;
+}
+
+.form-section h2 {
+    margin: 0 0 18px;
+    font-size: 18px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-group.full-width {
+    grid-column: 1 / -1;
+}
+
+.form-group label {
+    margin-bottom: 7px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.form-group label span {
+    margin-left: 3px;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #ffffff;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #4f46e5;
+}
+
+.form-group input:disabled,
+.form-group select:disabled {
+    background: #f3f4f6;
+    cursor: not-allowed;
+}
+
+.form-group small {
+    margin-top: 6px;
+    color: #dc2626;
+    font-size: 12px;
+}
+
+.owner-role-info {
+    padding: 16px;
+    margin-bottom: 26px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.owner-role-info strong {
+    margin-right: 8px;
+}
+
+.owner-role-info span {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.owner-role-info p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 20px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.cancel-button,
+.submit-button {
+    padding: 11px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cancel-button {
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+}
+
+.submit-button {
+    border: none;
+    color: #ffffff;
+    background: #4f46e5;
+}
+
+.cancel-button:disabled,
+.submit-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+
+    .create-owner-page {
+        padding: 18px;
+    }
+
+    .create-owner-card {
+        padding: 20px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-group.full-width {
+        grid-column: auto;
+    }
+
+    .form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .cancel-button,
+    .submit-button {
+        width: 100%;
+    }
+}

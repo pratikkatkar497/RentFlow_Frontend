@@ -1,0 +1,1169 @@
+
+/* =========================================================
+   MY LEASE PAGE
+========================================================= */
+
+.my-lease-page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px;
+    color: var(--color-text);
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.my-lease-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.my-lease-header h1 {
+    margin: 0 0 6px;
+    color: var(--color-text);
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.my-lease-header p {
+    margin: 0;
+    color: var(--color-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   REFRESH
+========================================================= */
+
+.lease-refresh-btn {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.lease-refresh-btn:hover:not(:disabled) {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.lease-refresh-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.lease-refresh-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.lease-refresh-btn:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+
+/* =========================================================
+   OVERVIEW
+========================================================= */
+
+.lease-overview-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 22px;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.lease-overview-icon {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.lease-overview-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.lease-overview-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.lease-eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--color-secondary);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.lease-overview-title-row h2 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+}
+
+.lease-overview-description {
+    margin: 10px 0 15px;
+    color: var(--color-secondary);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.lease-overview-description strong {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+
+/* =========================================================
+   STATUS BADGE
+========================================================= */
+
+.lease-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.lease-status-active {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.lease-status-draft {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.lease-status-terminated,
+.lease-status-expired {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.lease-status-default {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+
+/* =========================================================
+   OVERVIEW META
+========================================================= */
+
+.lease-overview-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px 14px;
+}
+
+.lease-overview-meta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-secondary);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.lease-meta-separator {
+    color: #cbd5e1 !important;
+    font-size: 15px !important;
+}
+
+.lease-remaining {
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+}
+
+.lease-expiry-safe {
+    background: #f0fdf4;
+    color: #15803d !important;
+}
+
+.lease-expiry-attention {
+    background: #fffbeb;
+    color: #b45309 !important;
+}
+
+.lease-expiry-warning {
+    background: #fef2f2;
+    color: #dc2626 !important;
+}
+
+
+/* =========================================================
+   FINANCIAL CARDS
+========================================================= */
+
+.lease-financial-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.lease-financial-card {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.lease-financial-icon {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 10px;
+}
+
+.lease-financial-icon.rent {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.lease-financial-icon.deposit {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.lease-financial-card > div:last-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lease-financial-card span {
+    margin-bottom: 4px;
+    color: var(--color-secondary);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.lease-financial-card strong {
+    overflow: hidden;
+    margin-bottom: 3px;
+    color: var(--color-text);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lease-financial-card small {
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 500;
+}
+
+
+/* =========================================================
+   CONTENT GRID
+========================================================= */
+
+.lease-content-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+
+/* =========================================================
+   PANEL
+========================================================= */
+
+.lease-panel {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.lease-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.lease-panel-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.lease-panel-icon.property {
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.lease-panel-icon.timeline {
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.lease-panel-header h3 {
+    margin: 0 0 2px;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.lease-panel-header p {
+    margin: 0;
+    color: var(--color-secondary);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   LEASE DETAILS
+========================================================= */
+
+.lease-details-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.lease-detail-row {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 9px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.lease-detail-row:last-child {
+    border-bottom: none;
+}
+
+.lease-detail-row > span {
+    color: var(--color-secondary);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.lease-detail-row > strong {
+    max-width: 65%;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lease-inline-status {
+    display: inline-flex;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   PROPERTY CARD
+========================================================= */
+
+.lease-property-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px;
+    border: 1px solid #f1f5f9;
+    border-radius: 9px;
+    background: #f8fafc;
+}
+
+.lease-property-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.lease-property-card > div:last-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.lease-property-card span {
+    color: var(--color-secondary);
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.lease-property-card strong {
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lease-property-card small {
+    color: #94a3b8;
+    font-size: 9px;
+}
+
+.lease-property-link {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 9px 2px;
+    border: none;
+    background: transparent;
+    color: var(--color-primary);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-property-link:hover {
+    color: var(--color-primary-dark);
+}
+
+.lease-property-link:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+
+/* =========================================================
+   TIMELINE
+========================================================= */
+
+.lease-timeline-panel {
+    margin-bottom: 22px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.lease-timeline {
+    display: grid;
+    grid-template-columns: auto minmax(100px, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+}
+
+.timeline-date {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.timeline-dot {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.timeline-date.end .timeline-dot {
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.timeline-date > div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.timeline-date span {
+    color: var(--color-secondary);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.timeline-date strong {
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.timeline-progress {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.timeline-track {
+    width: 100%;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e2e8f0;
+}
+
+.timeline-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transition: width 0.4s ease;
+}
+
+.timeline-progress > span {
+    color: var(--color-secondary);
+    font-size: 9px;
+    font-weight: 600;
+    text-align: center;
+}
+
+
+/* =========================================================
+   QUICK ACTIONS
+========================================================= */
+
+.lease-quick-actions {
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.lease-quick-heading {
+    margin-bottom: 16px;
+}
+
+.lease-quick-heading h3 {
+    margin: 0 0 3px;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.lease-quick-heading p {
+    margin: 0;
+    color: var(--color-secondary);
+    font-size: 10px;
+}
+
+.lease-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.lease-actions-grid button {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+.lease-actions-grid button:hover {
+    border-color: #bfdbfe;
+    background: #f8fbff;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+    transform: translateY(-1px);
+}
+
+.lease-actions-grid button:active {
+    transform: translateY(0);
+}
+
+.lease-actions-grid button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.lease-action-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.lease-action-icon.payment {
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.lease-action-icon.maintenance {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.lease-action-icon.property {
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.lease-actions-grid button > div:nth-child(2) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.lease-actions-grid strong {
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lease-actions-grid span {
+    overflow: hidden;
+    color: var(--color-secondary);
+    font-size: 9px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lease-actions-grid button > svg:last-child {
+    flex-shrink: 0;
+    color: #94a3b8;
+}
+
+
+/* =========================================================
+   FOOTER INFO
+========================================================= */
+
+.lease-footer-info {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 0 2px;
+    color: #94a3b8;
+    font-size: 9px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.lease-footer-info strong {
+    color: var(--color-secondary);
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.lease-error-state {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 22px;
+    padding: 18px;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+    background: #fef2f2;
+}
+
+.lease-error-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.lease-error-content {
+    min-width: 0;
+}
+
+.lease-error-content h3 {
+    margin: 0 0 4px;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.lease-error-content p {
+    margin: 0 0 10px;
+    color: #b91c1c;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.lease-error-content button,
+.lease-empty-state button {
+    min-height: 34px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 7px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-error-content button:hover,
+.lease-empty-state button:hover {
+    background: var(--color-primary-dark);
+}
+
+
+/* =========================================================
+   EMPTY
+========================================================= */
+
+.lease-empty-state {
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    text-align: center;
+}
+
+.lease-empty-icon {
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.lease-empty-state h2 {
+    margin: 0 0 7px;
+    color: var(--color-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.lease-empty-state p {
+    max-width: 430px;
+    margin: 0 0 18px;
+    color: var(--color-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   SKELETON
+========================================================= */
+
+.lease-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #e2e8f0;
+}
+
+.lease-skeleton::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.55),
+        transparent
+    );
+    transform: translateX(-100%);
+    animation: leaseSkeletonLoading 1.4s infinite;
+}
+
+@keyframes leaseSkeletonLoading {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.skeleton-title {
+    width: 160px;
+    height: 25px;
+    margin-bottom: 8px;
+}
+
+.skeleton-subtitle {
+    width: 320px;
+    height: 13px;
+}
+
+.skeleton-button {
+    width: 86px;
+    height: 38px;
+    border-radius: 8px;
+}
+
+.lease-skeleton-overview {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 22px;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+}
+
+.skeleton-icon {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    border-radius: 12px;
+}
+
+.lease-skeleton-content {
+    flex: 1;
+}
+
+.skeleton-small {
+    width: 100px;
+    height: 10px;
+    margin-bottom: 7px;
+}
+
+.skeleton-hero-title {
+    width: 230px;
+    height: 22px;
+    margin-bottom: 12px;
+}
+
+.skeleton-hero-text {
+    width: 60%;
+    height: 13px;
+}
+
+.lease-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.lease-skeleton-panel {
+    min-height: 270px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.skeleton-panel-title {
+    width: 150px;
+    height: 18px;
+    margin-bottom: 24px;
+}
+
+.skeleton-row {
+    width: 100%;
+    height: 28px;
+    margin-bottom: 12px;
+}
+
+
+/* =========================================================
+   RESPONSIVE — TABLET
+========================================================= */
+
+@media (max-width: 1050px) {
+
+    .my-lease-page {
+        padding: 20px;
+    }
+
+    .lease-content-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .lease-actions-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =========================================================
+   RESPONSIVE — MOBILE
+========================================================= */
+
+@media (max-width: 700px) {
+
+    .my-lease-page {
+        padding: 16px;
+    }
+
+    .my-lease-header {
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .lease-refresh-btn {
+        width: fit-content;
+    }
+
+    .lease-overview-card {
+        padding: 20px;
+    }
+
+    .lease-overview-title-row {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .lease-status-badge {
+        align-self: flex-start;
+    }
+
+    .lease-financial-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .lease-timeline {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .timeline-progress {
+        order: 3;
+    }
+
+    .timeline-date.end {
+        order: 2;
+    }
+
+    .timeline-date.start {
+        order: 1;
+    }
+
+    .timeline-track {
+        height: 6px;
+    }
+
+    .lease-actions-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =========================================================
+   RESPONSIVE — SMALL MOBILE
+========================================================= */
+
+@media (max-width: 480px) {
+
+    .my-lease-page {
+        padding: 12px;
+    }
+
+    .my-lease-header h1 {
+        font-size: 21px;
+    }
+
+    .my-lease-header p {
+        font-size: 12px;
+    }
+
+    .lease-refresh-btn {
+        width: 100%;
+    }
+
+    .lease-overview-card {
+        flex-direction: column;
+        gap: 14px;
+        padding: 17px;
+    }
+
+    .lease-overview-icon {
+        width: 48px;
+        height: 48px;
+    }
+
+    .lease-overview-title-row h2 {
+        font-size: 19px;
+    }
+
+    .lease-overview-description {
+        font-size: 12px;
+    }
+
+    .lease-overview-meta {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lease-meta-separator {
+        display: none !important;
+    }
+
+    .lease-financial-card {
+        padding: 16px;
+    }
+
+    .lease-financial-card strong {
+        font-size: 19px;
+    }
+
+    .lease-panel,
+    .lease-timeline-panel,
+    .lease-quick-actions {
+        padding: 16px;
+    }
+
+    .lease-detail-row {
+        align-items: flex-start;
+    }
+
+    .lease-detail-row > strong {
+        max-width: 55%;
+    }
+
+    .lease-empty-state {
+        min-height: 320px;
+        padding: 30px 18px;
+    }
+
+    .lease-error-state {
+        padding: 15px;
+    }
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .lease-skeleton::after {
+        animation: none;
+    }
+
+    .lease-refresh-btn,
+    .lease-actions-grid button,
+    .timeline-fill {
+        transition: none;
+    }
+}
+

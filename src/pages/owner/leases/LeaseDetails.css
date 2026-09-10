@@ -1,0 +1,348 @@
+.lease-details-page {
+    min-height: 100vh;
+    padding: 32px;
+    background: #f8fafc;
+}
+
+.lease-details-header {
+    max-width: 1200px;
+    margin: 0 auto 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+}
+
+.lease-back-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 18px;
+}
+
+.lease-back-btn:hover {
+    color: #1d4ed8;
+}
+
+.lease-title-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.lease-title-row h1 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.lease-title-row p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.lease-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.lease-status-active {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.lease-status-terminated {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.lease-status-expired {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.lease-status-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.lease-status-default {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.lease-header-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.lease-activate-btn,
+.lease-terminate-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-activate-btn {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.lease-activate-btn:hover {
+    background: #1d4ed8;
+}
+
+.lease-terminate-btn {
+    background: #ffffff;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+.lease-terminate-btn:hover {
+    background: #fef2f2;
+}
+
+.lease-activate-btn:disabled,
+.lease-terminate-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.lease-details-grid {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.lease-info-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.lease-card-header {
+    padding: 20px 22px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.lease-card-header h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.lease-info-content {
+    padding: 22px;
+    display: grid;
+    gap: 18px;
+}
+
+.lease-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.lease-info-item span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.lease-info-item strong {
+    color: #0f172a;
+    font-size: 14px;
+    text-align: right;
+}
+
+.lease-inline-error {
+    max-width: 1200px;
+    margin: 0 auto 20px;
+    padding: 12px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+}
+
+.lease-details-loading,
+.lease-details-error,
+.lease-details-empty {
+    max-width: 600px;
+    margin: 80px auto;
+    padding: 40px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    text-align: center;
+}
+
+.lease-details-error h2,
+.lease-details-empty h2 {
+    margin: 0 0 10px;
+    color: #0f172a;
+}
+
+.lease-details-error p,
+.lease-details-empty p {
+    margin: 0 0 24px;
+    color: #64748b;
+}
+
+.lease-details-error button,
+.lease-details-empty button {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.5);
+}
+
+.lease-confirm-modal {
+    width: min(460px, 100%);
+    padding: 28px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+}
+
+.lease-confirm-modal h2 {
+    margin: 0 0 12px;
+    color: #0f172a;
+    font-size: 21px;
+}
+
+.lease-confirm-modal p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.lease-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.lease-modal-cancel,
+.lease-modal-confirm {
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-modal-cancel {
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+}
+
+.lease-modal-confirm {
+    border: none;
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.lease-modal-confirm:hover {
+    background: #b91c1c;
+}
+
+.lease-modal-cancel:disabled,
+.lease-modal-confirm:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.lease-edit-btn {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 11px 18px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lease-edit-btn:hover {
+    background: #f8fafc;
+}
+
+@media (max-width: 768px) {
+
+    .lease-details-page {
+        padding: 20px 16px;
+    }
+
+    .lease-details-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lease-title-row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .lease-title-row h1 {
+        font-size: 25px;
+    }
+
+    .lease-header-actions {
+        width: 100%;
+    }
+
+    .lease-header-actions button {
+        width: 100%;
+    }
+
+    .lease-details-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .lease-info-item {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .lease-info-item strong {
+        text-align: left;
+    }
+}

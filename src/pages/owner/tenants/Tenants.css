@@ -1,0 +1,338 @@
+.tenants-page {
+    min-height: 100%;
+    padding: 28px;
+    background: #f8fafc;
+}
+
+/* =========================
+   HEADER
+========================= */
+
+.tenants-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.tenants-header h1 {
+    margin: 0 0 6px;
+    color: #0f172a;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.tenants-header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.tenant-create-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tenant-create-btn:hover {
+    background: #1d4ed8;
+}
+
+/* =========================
+   FILTERS
+========================= */
+
+.tenant-filters {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.tenant-filters input,
+.tenant-filters select {
+    min-height: 42px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 14px;
+    outline: none;
+}
+
+.tenant-filters input {
+    flex: 1;
+    padding: 0 14px;
+}
+
+.tenant-filters select {
+    min-width: 150px;
+    padding: 0 12px;
+}
+
+.tenant-filters input:focus,
+.tenant-filters select:focus {
+    border-color: #2563eb;
+}
+
+/* =========================
+   TENANT GRID
+========================= */
+
+.tenant-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+/* =========================
+   TENANT CARD
+========================= */
+
+.tenant-card {
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.tenant-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.tenant-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.tenant-card-header h3 {
+    margin: 0 0 4px;
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.tenant-card-header span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* =========================
+   TENANT INFORMATION
+========================= */
+
+.tenant-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+}
+
+.tenant-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tenant-info > span:first-child {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.tenant-info strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* =========================
+   STATUS
+========================= */
+
+.tenant-status {
+    display: inline-flex;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.tenant-status.active {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.tenant-status.inactive {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+/* =========================
+   ACTIONS
+========================= */
+
+.tenant-card-actions {
+    display: flex;
+    gap: 10px;
+    padding: 16px 20px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.tenant-card-actions button {
+    flex: 1;
+    min-height: 38px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tenant-card-actions button:hover {
+    background: #f8fafc;
+}
+
+/* =========================
+   EMPTY STATE
+========================= */
+
+.tenant-empty {
+    padding: 60px 20px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 14px;
+    background: #ffffff;
+    text-align: center;
+}
+
+.tenant-empty h3 {
+    margin: 0 0 8px;
+    color: #0f172a;
+    font-size: 18px;
+}
+
+.tenant-empty p {
+    margin: 0 0 20px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.tenant-empty button {
+    border: none;
+    border-radius: 9px;
+    padding: 10px 16px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* =========================
+   ERROR
+========================= */
+
+.tenant-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+}
+
+.tenant-error button {
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 7px 12px;
+    background: #ffffff;
+    color: #b91c1c;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* =========================
+   LOADING
+========================= */
+
+.tenants-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 1100px) {
+    .tenant-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .tenants-page {
+        padding: 20px 16px;
+    }
+
+    .tenants-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .tenant-create-btn {
+        width: 100%;
+    }
+
+    .tenant-filters {
+        flex-direction: column;
+    }
+
+    .tenant-filters select {
+        width: 100%;
+    }
+
+    .tenant-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 420px) {
+    .tenant-card-actions {
+        flex-direction: column;
+    }
+}

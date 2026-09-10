@@ -1,0 +1,236 @@
+.create-tenant-page {
+    min-height: 100vh;
+    padding: 32px;
+    background: #f8fafc;
+}
+
+.create-tenant-header {
+    max-width: 1100px;
+    margin: 0 auto 24px;
+}
+
+.tenant-back-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 16px;
+}
+
+.tenant-back-btn:hover {
+    color: #1d4ed8;
+}
+
+.create-tenant-header h1 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.create-tenant-header p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 15px;
+}
+
+.tenant-form-error,
+.tenant-form-success {
+    max-width: 1100px;
+    margin: 0 auto 20px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.tenant-form-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+.tenant-form-success {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+}
+
+.create-tenant-form {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.tenant-form-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+
+.tenant-section-heading {
+    margin-bottom: 22px;
+}
+
+.tenant-section-heading h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.tenant-section-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.tenant-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.tenant-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.tenant-form-group label {
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.tenant-form-group label span {
+    color: #dc2626;
+}
+
+.tenant-form-group input,
+.tenant-form-group select,
+.tenant-form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.tenant-form-group input:focus,
+.tenant-form-group select:focus,
+.tenant-form-group textarea:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.tenant-form-group input::placeholder,
+.tenant-form-group textarea::placeholder {
+    color: #94a3b8;
+}
+
+.tenant-form-group textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.tenant-form-group select:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.tenant-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 4px 0 30px;
+}
+
+.tenant-cancel-btn,
+.tenant-submit-btn {
+    min-width: 130px;
+    padding: 11px 20px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tenant-cancel-btn {
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+
+.tenant-cancel-btn:hover {
+    background: #f8fafc;
+}
+
+.tenant-submit-btn {
+    border: none;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.tenant-submit-btn:hover {
+    background: #1d4ed8;
+}
+
+.tenant-cancel-btn:disabled,
+.tenant-submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .create-tenant-page {
+        padding: 20px 16px;
+    }
+
+    .create-tenant-header h1 {
+        font-size: 26px;
+    }
+
+    .tenant-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tenant-form-section {
+        padding: 20px;
+    }
+
+    .tenant-form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .tenant-cancel-btn,
+    .tenant-submit-btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .create-tenant-page {
+        padding: 16px 12px;
+    }
+
+    .tenant-form-section {
+        padding: 16px;
+        border-radius: 10px;
+    }
+
+    .create-tenant-header h1 {
+        font-size: 23px;
+    }
+}
