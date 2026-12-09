@@ -1,0 +1,724 @@
+/* =========================================================
+   UNIT DETAILS PAGE
+   ========================================================= */
+
+.unit-details-page {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 32px 40px;
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.unit-details-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
+}
+
+.unit-details-header-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    min-width: 0;
+}
+
+.unit-details-header-left > div:last-child {
+    min-width: 0;
+}
+
+.unit-details-icon-btn {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+
+    background: #ffffff;
+    color: #475569;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.unit-details-icon-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.unit-details-icon-btn:active {
+    transform: scale(0.97);
+}
+
+
+/* Breadcrumb */
+
+.unit-details-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    margin-bottom: 6px;
+
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.unit-details-breadcrumb span:nth-child(2) {
+    color: #cbd5e1;
+}
+
+.unit-details-header h1 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 30px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.unit-details-header p {
+    margin: 7px 0 0;
+
+    color: #64748b;
+
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+
+/* Header Right */
+
+.unit-details-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   STATUS
+   ========================================================= */
+
+.unit-details-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 34px;
+    padding: 0 12px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+
+    white-space: nowrap;
+}
+
+.status-available {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-occupied {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status-maintenance {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-inactive {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.status-default {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+.unit-edit-btn {
+    min-height: 40px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 0 15px;
+
+    border: 1px solid #2563eb;
+    border-radius: 9px;
+
+    background: #2563eb;
+    color: #ffffff;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+.unit-edit-btn:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
+}
+
+.unit-edit-btn:active {
+    transform: translateY(1px);
+}
+
+
+/* =========================================================
+   SECTION
+   ========================================================= */
+
+.unit-details-section {
+    margin-bottom: 22px;
+
+    padding: 24px;
+
+    background: #ffffff;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.unit-details-section-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+
+    margin-bottom: 20px;
+}
+
+.unit-details-section-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.unit-details-section-header h2 {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.unit-details-section-header p {
+    margin: 4px 0 0;
+
+    color: #64748b;
+
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   PROPERTY CARD
+   ========================================================= */
+
+.unit-details-property-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 17px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+
+    background: #f8fafc;
+}
+
+.unit-details-property-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: #ffffff;
+    color: #2563eb;
+
+    border: 1px solid #e2e8f0;
+}
+
+.unit-details-property-card strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.unit-details-property-card span {
+    display: block;
+
+    margin-top: 4px;
+
+    color: #64748b;
+
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   INFORMATION GRID
+   ========================================================= */
+
+.unit-details-grid {
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 14px;
+}
+
+.unit-details-card {
+    position: relative;
+
+    min-height: 88px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    padding: 17px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+
+    background: #ffffff;
+
+    box-sizing: border-box;
+}
+
+.unit-details-card-label {
+    display: block;
+
+    margin-bottom: 7px;
+
+    color: #64748b;
+
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.unit-details-card strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 17px;
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   RENT CARD
+   ========================================================= */
+
+.unit-details-rent-card {
+    padding-left: 58px;
+}
+
+.unit-details-card-icon {
+    position: absolute;
+
+    top: 17px;
+    left: 17px;
+
+    width: 30px;
+    height: 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 8px;
+
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.unit-details-rent-card .unit-details-card-label {
+    margin-bottom: 5px;
+}
+
+.unit-details-rent-card strong {
+    color: #166534;
+}
+
+
+/* =========================================================
+   FEATURES
+   ========================================================= */
+
+.unit-details-features {
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 14px;
+}
+
+.unit-details-feature {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+
+    padding: 16px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+
+    background: #ffffff;
+}
+
+.unit-details-feature-icon {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 9px;
+
+    background: #f8fafc;
+    color: #475569;
+}
+
+.unit-details-feature strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.unit-details-feature span {
+    display: block;
+
+    margin-top: 4px;
+
+    color: #64748b;
+
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+
+.unit-details-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+
+    padding-top: 4px;
+}
+
+.unit-details-back-btn {
+    min-height: 40px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 0 14px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #475569;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.unit-details-back-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+
+/* =========================================================
+   LOADING
+   ========================================================= */
+
+.unit-details-loading {
+    min-height: 300px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 30px;
+
+    color: #64748b;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+.unit-details-error {
+    max-width: 520px;
+
+    margin: 70px auto;
+    padding: 32px;
+
+    text-align: center;
+
+    background: #ffffff;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.unit-details-error h2 {
+    margin: 0 0 8px;
+
+    color: #0f172a;
+
+    font-size: 20px;
+}
+
+.unit-details-error p {
+    margin: 0 0 22px;
+
+    color: #64748b;
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.unit-details-error .unit-details-back-btn {
+    margin: 0 auto;
+}
+
+
+/* =========================================================
+   RESPONSIVE — TABLET
+   ========================================================= */
+
+@media (max-width: 900px) {
+    .unit-details-page {
+        padding: 24px 22px 36px;
+    }
+
+    .unit-details-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .unit-details-header-right {
+        justify-content: flex-start;
+    }
+
+    .unit-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .unit-details-features {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+/* =========================================================
+   RESPONSIVE — MOBILE
+   ========================================================= */
+
+@media (max-width: 640px) {
+    .unit-details-page {
+        padding: 18px 14px 28px;
+    }
+
+    .unit-details-header-left {
+        gap: 11px;
+    }
+
+    .unit-details-icon-btn {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+    }
+
+    .unit-details-header h1 {
+        font-size: 24px;
+    }
+
+    .unit-details-header p {
+        font-size: 13px;
+    }
+
+    .unit-details-header-right {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .unit-details-status {
+        flex: 0 0 auto;
+    }
+
+    .unit-edit-btn {
+        flex: 1;
+    }
+
+    .unit-details-section {
+        padding: 18px;
+
+        border-radius: 12px;
+    }
+
+    .unit-details-section-header {
+        align-items: flex-start;
+    }
+
+    .unit-details-section-icon {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+    }
+
+    .unit-details-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .unit-details-features {
+        grid-template-columns: 1fr;
+    }
+
+    .unit-details-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .unit-details-footer button {
+        width: 100%;
+    }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 420px) {
+    .unit-details-page {
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+
+    .unit-details-header h1 {
+        font-size: 22px;
+    }
+
+    .unit-details-breadcrumb {
+        font-size: 12px;
+    }
+
+    .unit-details-section {
+        padding: 15px;
+    }
+
+    .unit-details-property-card {
+        padding: 13px;
+    }
+
+    .unit-details-card {
+        min-height: 78px;
+        padding: 14px;
+    }
+
+    .unit-details-rent-card {
+        padding-left: 54px;
+    }
+
+    .unit-details-feature {
+        padding: 14px;
+    }
+}

@@ -1,44 +1,103 @@
-import React, { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import {
     ArrowLeft,
     Building2,
     CalendarDays,
     CheckCircle2,
     Clock3,
+    CreditCard,
+    DoorOpen,
     Edit,
+    Gauge,
+    Home,
     Loader2,
     RefreshCw,
     ShieldCheck,
+    Users,
+    UserRound,
     XCircle,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-
+import OrganizationPurchaseHistory from "./OrganizationPurchaseHistory";
 import {
-     getOrganizationById,
-    updateOrganization,
+    getOrganizationById,
+    getOrganizationOverview,
     deactivateOrganization,
     activateOrganization,
 } from "../../../services/adminOrganizationService";
 
 import "./OrganizationDetails.css";
 
+const getOrganizationStatus = (organization) => {
+    const status = String(organization?.status || "").toUpperCase();
+
+    if (["ACTIVE", "SUSPENDED", "CLOSED"].includes(status)) {
+        return status;
+    }
+
+    if (organization?.active === true) return "ACTIVE";
+    if (organization?.active === false) return "SUSPENDED";
+
+    return "UNKNOWN";
+};
+
+const normalizeOrganization = (organization) => {
+    const status = getOrganizationStatus(organization);
+
+    return {
+        ...organization,
+        status,
+        active: status === "ACTIVE",
+    };
+};
+
+const getErrorMessage = (error, fallback) => {
+    const status = error?.response?.status;
+
+    if (status === 401) {
+        return "Your session has expired. Please log in again.";
+    }
+
+    if (status === 403) {
+        return "You do not have permission to perform this action.";
+    }
+
+    if (status === 404) {
+        return "Organization not found.";
+    }
+
+    return (
+        error?.response?.data?.message ||
+        error?.message ||
+        fallback
+    );
+};
+
 const OrganizationDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
 
     const [organization, setOrganization] = useState(null);
+    const [overview, setOverview] = useState(null);
+    const [overviewError, setOverviewError] = useState("");
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
-    const [showDeactivateModal, setShowDeactivateModal] = useState(false);
-    const [deactivating, setDeactivating] = useState(false);
-const [updatingStatus, setUpdatingStatus] =
-    useState(false);
 
-const [showStatusModal, setShowStatusModal] =
-    useState(false);
-    const fetchOrganization = async (isRefresh = false) => {
-        try {
+    const [showStatusModal, setShowStatusModal] = useState(false);
+    const [updatingStatus, setUpdatingStatus] = useState(false);
+
+    const fetchOrganization = useCallback(
+        async (isRefresh = false) => {
+            if (!id) {
+                setError("Organization ID is missing.");
+                setLoading(false);
+                setRefreshing(false);
+                return;
+            }
+
             if (isRefresh) {
                 setRefreshing(true);
             } else {
@@ -47,91 +106,84 @@ const [showStatusModal, setShowStatusModal] =
 
             setError("");
 
-            const response = await getOrganizationById(id);
+            try {
+                const [organizationResult, overviewResult] =
+                    await Promise.allSettled([
+                        getOrganizationById(id),
+                        getOrganizationOverview(id),
+                    ]);
 
-            if (!response?.success || !response?.data) {
-                throw new Error(
-                    response?.message || "Failed to fetch organization."
-                );
-            }
+                if (organizationResult.status === "rejected") {
+                    throw organizationResult.reason;
+                }
 
-            setOrganization(response.data);
-        } catch (err) {
-            if (err.response?.status === 401) {
-                setError(
-                    "Your session has expired. Please login again."
+                const response = organizationResult.value;
+
+                const overviewResponse =
+                    overviewResult.status === "fulfilled"
+                        ? overviewResult.value
+                        : null;
+
+                if (
+                    !response ||
+                    response.success === false ||
+                    !response.data
+                ) {
+                    throw new Error(
+                        response?.message ||
+                            "Failed to fetch organization."
+                    );
+                }
+
+                setOrganization(
+                    normalizeOrganization(response.data)
                 );
-            } else if (err.response?.status === 403) {
-                setError(
-                    "You do not have permission to view organizations."
+
+                if (
+                    overviewResult.status === "rejected" ||
+                    !overviewResponse ||
+                    overviewResponse.success === false ||
+                    !overviewResponse.data
+                ) {
+                    setOverview(null);
+
+                    setOverviewError(
+                        overviewResponse?.message ||
+                            overviewResult.reason?.response?.data?.message ||
+                            "Organization overview could not be loaded."
+                    );
+                } else {
+                    setOverview(overviewResponse.data);
+                    setOverviewError("");
+                }
+            } catch (err) {
+                console.error(
+                    "Error fetching organization:",
+                    err
                 );
-            } else if (err.response?.status === 404) {
-                setError("Organization not found.");
-            } else {
+
                 setError(
-                    err.response?.data?.message ||
-                    err.message ||
-                    "Unable to load organization details."
+                    getErrorMessage(
+                        err,
+                        "Unable to load organization details."
+                    )
                 );
+            } finally {
+                setLoading(false);
+                setRefreshing(false);
             }
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    };
+        },
+        [id]
+    );
 
     useEffect(() => {
         fetchOrganization();
-    }, [id]);
+    }, [fetchOrganization]);
 
-    const handleStatusChange = async () => {
-    if (!organization) {
-        return;
-    }
-
-    try {
-        setUpdatingStatus(true);
-        setError("");
-
-        const isActivating =
-            organization.active === false;
-
-        const response = isActivating
-            ? await activateOrganization(
-                  organization.id
-              )
-            : await deactivateOrganization(
-                  organization.id
-              );
-
-        if (response?.success === false) {
-            throw new Error(
-                response.message ||
-                    "Failed to update organization status"
-            );
-        }
-
-        setOrganization((current) => ({
-            ...current,
-            active: isActivating,
-        }));
-
-        setShowStatusModal(false);
-    } catch (err) {
-        setError(
-            err.response?.data?.message ||
-                err.message ||
-                "Failed to update organization status."
-        );
-    } finally {
-        setUpdatingStatus(false);
-    }
-};
+    const status = getOrganizationStatus(organization);
 
     const formatDate = (date) => {
-        if (!date) {
-            return "—";
-        }
+        if (!date) return "—";
 
         const parsedDate = new Date(date);
 
@@ -148,43 +200,194 @@ const [showStatusModal, setShowStatusModal] =
         });
     };
 
-    const handleDeactivate = async () => {
+    const formatDateOnly = (date) => {
+        if (!date) return "—";
+
+        const parsedDate = new Date(`${date}T00:00:00`);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "—";
+        }
+
+        return parsedDate.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+        });
+    };
+
+    const formatCurrency = (amount) => {
+        if (
+            amount === null ||
+            amount === undefined ||
+            amount === ""
+        ) {
+            return "—";
+        }
+
+        const value = Number(amount);
+
+        if (!Number.isFinite(value)) return "—";
+
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            maximumFractionDigits: 2,
+        }).format(value);
+    };
+
+    const getLimitLabel = (limit) => {
+        if (limit === null || limit === undefined) {
+            return "Not configured";
+        }
+
+        if (Number(limit) < 0) {
+            return "Unlimited";
+        }
+
+        return Number(limit).toLocaleString("en-IN");
+    };
+
+    const getUsagePercent = (used, limit) => {
+        if (
+            limit === null ||
+            limit === undefined ||
+            Number(limit) <= 0
+        ) {
+            return null;
+        }
+
+        return Math.min(
+            100,
+            Math.round(
+                (Number(used || 0) / Number(limit)) * 100
+            )
+        );
+    };
+
+    const getStatusLabel = (currentStatus) => {
+        switch (currentStatus) {
+            case "ACTIVE":
+                return "Active";
+            case "SUSPENDED":
+                return "Suspended";
+            case "CLOSED":
+                return "Closed";
+            default:
+                return "Unknown";
+        }
+    };
+
+    const openStatusModal = () => {
+        if (!organization || updatingStatus) return;
+
+        if (status === "CLOSED") {
+            setError(
+                "Closed organizations cannot be activated or suspended."
+            );
+            return;
+        }
+
+        if (status === "UNKNOWN") {
+            setError(
+                "The organization status is unavailable. Refresh and try again."
+            );
+            return;
+        }
+
+        setError("");
+        setShowStatusModal(true);
+    };
+
+    const closeStatusModal = () => {
+        if (updatingStatus) return;
+        setShowStatusModal(false);
+    };
+
+    const handleStatusChange = async () => {
+        if (!organization || updatingStatus) return;
+
+        const currentStatus =
+            getOrganizationStatus(organization);
+
+        if (
+            currentStatus !== "ACTIVE" &&
+            currentStatus !== "SUSPENDED"
+        ) {
+            setError(
+                "This organization's status cannot be changed."
+            );
+            setShowStatusModal(false);
+            return;
+        }
+
+        const isActivating =
+            currentStatus === "SUSPENDED";
+
+        setUpdatingStatus(true);
+        setError("");
+
         try {
-            setDeactivating(true);
-            setError("");
+            const response = isActivating
+                ? await activateOrganization(organization.id)
+                : await deactivateOrganization(organization.id);
 
-            const response = await deactivateOrganization(id);
-
-            if (!response?.success) {
+            if (
+                !response ||
+                response.success === false
+            ) {
                 throw new Error(
                     response?.message ||
-                    "Failed to deactivate organization."
+                        "Failed to update organization status."
                 );
             }
 
-            setShowDeactivateModal(false);
+            const returnedStatus = String(
+                response?.data?.status || ""
+            ).toUpperCase();
 
+            const nextStatus = [
+                "ACTIVE",
+                "SUSPENDED",
+                "CLOSED",
+            ].includes(returnedStatus)
+                ? returnedStatus
+                : isActivating
+                  ? "ACTIVE"
+                  : "SUSPENDED";
+
+            setOrganization((current) => {
+                if (!current) return current;
+
+                return normalizeOrganization({
+                    ...current,
+                    ...(response?.data &&
+                    typeof response.data === "object"
+                        ? response.data
+                        : {}),
+                    status: nextStatus,
+                    active: nextStatus === "ACTIVE",
+                });
+            });
+
+            setShowStatusModal(false);
+
+            // Refresh overview after status change.
             await fetchOrganization(true);
         } catch (err) {
-            if (err.response?.status === 401) {
-                setError(
-                    "Your session has expired. Please login again."
-                );
-            } else if (err.response?.status === 403) {
-                setError(
-                    "You do not have permission to deactivate this organization."
-                );
-            } else if (err.response?.status === 404) {
-                setError("Organization not found.");
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                    err.message ||
-                    "Unable to deactivate organization."
-                );
-            }
+            console.error(
+                "Error updating organization status:",
+                err
+            );
+
+            setError(
+                getErrorMessage(
+                    err,
+                    "Failed to update organization status."
+                )
+            );
         } finally {
-            setDeactivating(false);
+            setUpdatingStatus(false);
         }
     };
 
@@ -201,7 +404,6 @@ const [showStatusModal, setShowStatusModal] =
                 <div className="organization-details-grid">
                     <div className="details-card">
                         <div className="details-skeleton details-skeleton-large" />
-
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
@@ -209,7 +411,6 @@ const [showStatusModal, setShowStatusModal] =
 
                     <div className="details-card">
                         <div className="details-skeleton details-skeleton-medium" />
-
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
@@ -219,13 +420,16 @@ const [showStatusModal, setShowStatusModal] =
         );
     }
 
-    if (error && !organization) {
+    if (!organization) {
         return (
             <div className="organization-details-page">
                 <div className="organization-details-header">
                     <button
+                        type="button"
                         className="details-back-button"
-                        onClick={() => navigate("/admin/organizations")}
+                        onClick={() =>
+                            navigate("/admin/organizations")
+                        }
                     >
                         <ArrowLeft size={18} />
                         Back to Organizations
@@ -235,10 +439,14 @@ const [showStatusModal, setShowStatusModal] =
                 <div className="details-error-card">
                     <XCircle size={48} />
                     <h2>Unable to Load Organization</h2>
-                    <p>{error}</p>
+                    <p>
+                        {error ||
+                            "Organization details could not be loaded."}
+                    </p>
 
                     <div className="details-error-actions">
                         <button
+                            type="button"
                             className="details-secondary-button"
                             onClick={() => fetchOrganization()}
                         >
@@ -247,6 +455,7 @@ const [showStatusModal, setShowStatusModal] =
                         </button>
 
                         <button
+                            type="button"
                             className="details-primary-button"
                             onClick={() =>
                                 navigate("/admin/organizations")
@@ -260,17 +469,18 @@ const [showStatusModal, setShowStatusModal] =
         );
     }
 
-    if (!organization) {
-        return null;
-    }
+    const canChangeStatus =
+        status === "ACTIVE" || status === "SUSPENDED";
+
+    const isActive = status === "ACTIVE";
 
     return (
         <div className="organization-details-page">
-
             {/* Header */}
             <div className="organization-details-header">
                 <div className="details-header-left">
                     <button
+                        type="button"
                         className="details-back-button"
                         onClick={() =>
                             navigate("/admin/organizations")
@@ -286,7 +496,10 @@ const [showStatusModal, setShowStatusModal] =
                         </div>
 
                         <div>
-                            <h1>{organization.name}</h1>
+                            <h1>
+                                {organization.name ||
+                                    "Unnamed Organization"}
+                            </h1>
                             <p>Organization Details</p>
                         </div>
                     </div>
@@ -294,22 +507,22 @@ const [showStatusModal, setShowStatusModal] =
 
                 <div className="details-header-actions">
                     <button
+                        type="button"
                         className="details-secondary-button"
                         onClick={() => fetchOrganization(true)}
-                        disabled={refreshing}
+                        disabled={refreshing || updatingStatus}
                     >
                         <RefreshCw
                             size={17}
                             className={
-                                refreshing
-                                    ? "details-spin"
-                                    : ""
+                                refreshing ? "details-spin" : ""
                             }
                         />
                         Refresh
                     </button>
 
                     <button
+                        type="button"
                         className="details-primary-button"
                         onClick={() =>
                             navigate(
@@ -323,18 +536,28 @@ const [showStatusModal, setShowStatusModal] =
                 </div>
             </div>
 
-            {/* Error */}
+            {/* Inline error */}
             {error && (
-                <div className="details-inline-error">
+                <div
+                    className="details-inline-error"
+                    role="alert"
+                >
                     <XCircle size={18} />
                     <span>{error}</span>
+
+                    <button
+                        type="button"
+                        onClick={() => setError("")}
+                        aria-label="Dismiss error"
+                    >
+                        ×
+                    </button>
                 </div>
             )}
 
-            {/* Main */}
+            {/* Main content */}
             <div className="organization-details-grid">
-
-                {/* Overview */}
+                {/* Organization overview */}
                 <div className="details-card details-overview-card">
                     <div className="details-card-header">
                         <div>
@@ -345,21 +568,15 @@ const [showStatusModal, setShowStatusModal] =
                         </div>
 
                         <div
-                            className={
-                                organization.active
-                                    ? "details-status active"
-                                    : "details-status inactive"
-                            }
+                            className={`details-status ${status.toLowerCase()}`}
                         >
-                            {organization.active ? (
+                            {status === "ACTIVE" ? (
                                 <CheckCircle2 size={16} />
                             ) : (
                                 <XCircle size={16} />
                             )}
 
-                            {organization.active
-                                ? "Active"
-                                : "Inactive"}
+                            {getStatusLabel(status)}
                         </div>
                     </div>
 
@@ -369,8 +586,13 @@ const [showStatusModal, setShowStatusModal] =
                         </div>
 
                         <div>
-                            <h3>{organization.name}</h3>
-                            <p>{organization.slug}</p>
+                            <h3>
+                                {organization.name ||
+                                    "Unnamed Organization"}
+                            </h3>
+                            <p>
+                                {organization.slug || "No slug"}
+                            </p>
                         </div>
                     </div>
 
@@ -383,7 +605,7 @@ const [showStatusModal, setShowStatusModal] =
                     </div>
                 </div>
 
-                {/* Information */}
+                {/* Organization information */}
                 <div className="details-card">
                     <div className="details-card-header">
                         <div>
@@ -397,35 +619,313 @@ const [showStatusModal, setShowStatusModal] =
                     </div>
 
                     <div className="details-info-list">
-
                         <div className="details-info-item">
                             <span>Organization ID</span>
-                            <strong>#{organization.id}</strong>
+                            <strong>
+                                #{organization.id ?? id}
+                            </strong>
                         </div>
 
                         <div className="details-info-item">
                             <span>Organization Name</span>
-                            <strong>{organization.name}</strong>
+                            <strong>
+                                {organization.name || "—"}
+                            </strong>
                         </div>
 
                         <div className="details-info-item">
                             <span>Slug</span>
-                            <strong>{organization.slug}</strong>
+                            <strong>
+                                {organization.slug || "—"}
+                            </strong>
                         </div>
 
                         <div className="details-info-item">
                             <span>Status</span>
                             <strong>
-                                {organization.active
-                                    ? "Active"
-                                    : "Inactive"}
+                                {getStatusLabel(status)}
                             </strong>
                         </div>
 
+                        <div className="details-info-item">
+                            <span>Owner</span>
+                            <strong>
+                                {organization.ownerName || "—"}
+                            </strong>
+                        </div>
+
+                        <div className="details-info-item">
+                            <span>Owner Email</span>
+                            <strong>
+                                {organization.ownerEmail || "—"}
+                            </strong>
+                        </div>
                     </div>
                 </div>
 
-                {/* Dates */}
+                {/* Organization usage */}
+                <div className="details-card details-full-card">
+                    <div className="details-card-header">
+                        <div>
+                            <span className="details-section-label">
+                                USAGE
+                            </span>
+                            <h2>Organization Usage</h2>
+                        </div>
+
+                        <Gauge size={22} />
+                    </div>
+
+                    {overviewError ? (
+                        <div
+                            className="organization-overview-error"
+                            role="status"
+                        >
+                            <span>{overviewError}</span>
+
+                            <button
+                                type="button"
+                                className="details-secondary-button"
+                                onClick={() =>
+                                    fetchOrganization(true)
+                                }
+                                disabled={refreshing}
+                            >
+                                Retry Overview
+                            </button>
+                        </div>
+                    ) : overview ? (
+                        <div className="organization-usage-grid">
+                            {[
+                                {
+                                    label: "Total Users",
+                                    value: overview.totalUsers,
+                                    icon: Users,
+                                },
+                                {
+                                    label: "Active Users",
+                                    value: overview.activeUsers,
+                                    icon: UserRound,
+                                },
+                                {
+                                    label: "Managed Properties",
+                                    value: overview.totalProperties,
+                                    icon: Home,
+                                },
+                                {
+                                    label: "Managed Units",
+                                    value: overview.managedUnits,
+                                    icon: DoorOpen,
+                                },
+                                {
+                                    label: "Tenants",
+                                    value: overview.totalTenants,
+                                    icon: UserRound,
+                                },
+                            ].map((item) => {
+                                const Icon = item.icon;
+
+                                return (
+                                    <div
+                                        className="organization-usage-stat"
+                                        key={item.label}
+                                    >
+                                        <div className="organization-usage-icon">
+                                            <Icon size={19} />
+                                        </div>
+
+                                        <div>
+                                            <span>{item.label}</span>
+                                            <strong>
+                                                {Number(
+                                                    item.value ?? 0
+                                                ).toLocaleString("en-IN")}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <p className="organization-overview-muted">
+                            Loading organization usage...
+                        </p>
+                    )}
+                </div>
+
+                {/* Subscription and plan limits */}
+                <div className="details-card details-full-card">
+                    <div className="details-card-header">
+                        <div>
+                            <span className="details-section-label">
+                                BILLING
+                            </span>
+                            <h2>
+                                Subscription &amp; Plan Limits
+                            </h2>
+                        </div>
+
+                        <CreditCard size={22} />
+                    </div>
+
+                    {overviewError ? (
+                        <p className="organization-overview-muted">
+                            Subscription information is unavailable
+                            because the organization overview could not
+                            be loaded.
+                        </p>
+                    ) : overview?.subscriptionAssigned ? (
+                        <>
+                            <div className="subscription-summary-grid">
+                                {[
+                                    [
+                                        "Plan",
+                                        overview.planName || "—",
+                                    ],
+                                    [
+                                        "Subscription Status",
+                                        overview.subscriptionStatus || "—",
+                                    ],
+                                    [
+                                        "Price",
+                                        formatCurrency(
+                                            overview.subscriptionPrice
+                                        ),
+                                    ],
+                                    [
+                                        "Billing Cycle",
+                                        overview.billingCycle || "—",
+                                    ],
+                                    [
+                                        "Start Date",
+                                        formatDateOnly(
+                                            overview.subscriptionStartDate
+                                        ),
+                                    ],
+                                    [
+                                        "End Date",
+                                        formatDateOnly(
+                                            overview.subscriptionEndDate
+                                        ),
+                                    ],
+                                    [
+                                        "Next Renewal",
+                                        formatDateOnly(
+                                            overview.renewalDate
+                                        ),
+                                    ],
+                                    [
+                                        "Auto Renewal",
+                                        overview.autoRenew == null
+                                            ? "—"
+                                            : overview.autoRenew
+                                              ? "Enabled"
+                                              : "Disabled",
+                                    ],
+                                ].map(([label, value]) => (
+                                    <div
+                                        className="subscription-summary-item"
+                                        key={label}
+                                    >
+                                        <span>{label}</span>
+                                        <strong>{value}</strong>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <h3 className="plan-usage-heading">
+                                Plan Usage
+                            </h3>
+
+                            <div className="plan-limits-grid">
+                                {[
+                                    {
+                                        label: "Properties",
+                                        used: overview.totalProperties,
+                                        limit: overview.maxProperties,
+                                    },
+                                    {
+                                        label: "Units",
+                                        used: overview.managedUnits,
+                                        limit: overview.maxUnits,
+                                    },
+                                    {
+                                        label: "Tenants",
+                                        used: overview.totalTenants,
+                                        limit: overview.maxTenants,
+                                    },
+                                    {
+                                        label: "Users",
+                                        used: overview.totalUsers,
+                                        limit: overview.maxUsers,
+                                    },
+                                ].map((item) => {
+                                    const percent =
+                                        getUsagePercent(
+                                            item.used,
+                                            item.limit
+                                        );
+
+                                    return (
+                                        <div
+                                            className="plan-limit-item"
+                                            key={item.label}
+                                        >
+                                            <div className="plan-limit-label">
+                                                <span>
+                                                    {item.label}
+                                                </span>
+
+                                                <strong>
+                                                    {Number(
+                                                        item.used || 0
+                                                    )}{" "}
+                                                    /{" "}
+                                                    {getLimitLabel(
+                                                        item.limit
+                                                    )}
+                                                </strong>
+                                            </div>
+
+                                            {percent !== null ? (
+                                                <div className="plan-limit-track">
+                                                    <div
+                                                        className={`plan-limit-fill ${
+                                                            percent >= 90
+                                                                ? "near-limit"
+                                                                : ""
+                                                        }`}
+                                                        style={{
+                                                            width: `${percent}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div className="plan-limit-unavailable">
+                                                    Usage limit not configured
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </>
+                    ) : overview ? (
+                        <div className="organization-overview-muted">
+                            No subscription is currently assigned to
+                            this organization.
+                        </div>
+                    ) : (
+                        <div className="organization-overview-muted">
+                            Loading subscription information...
+                        </div>
+                    )}
+                </div>
+<OrganizationPurchaseHistory
+    organizationId={id}
+    organizationName={organization.name}
+/>
+                {/* Timeline */}
                 <div className="details-card details-full-card">
                     <div className="details-card-header">
                         <div>
@@ -439,7 +939,6 @@ const [showStatusModal, setShowStatusModal] =
                     </div>
 
                     <div className="details-timeline">
-
                         <div className="details-timeline-item">
                             <div className="timeline-icon">
                                 <CalendarDays size={18} />
@@ -469,11 +968,10 @@ const [showStatusModal, setShowStatusModal] =
                                 </strong>
                             </div>
                         </div>
-
                     </div>
                 </div>
 
-                {/* Actions */}
+                {/* Management actions */}
                 <div className="details-card details-actions-card">
                     <div>
                         <span className="details-section-label">
@@ -483,159 +981,145 @@ const [showStatusModal, setShowStatusModal] =
                         <h2>Organization Actions</h2>
 
                         <p>
-                            Manage the organization's information
-                            or deactivate it when it is no longer
-                            active.
+                            Manage organization information or change
+                            its status. Closed organizations cannot
+                            be reactivated from this screen.
                         </p>
                     </div>
-<button
-    className={
-        organization.active
-            ? "deactivate-organization-button"
-            : "activate-organization-button"
-    }
-    onClick={() =>
-        setShowStatusModal(true)
-    }
-    disabled={updatingStatus}
->
-    {organization.active
-        ? "Deactivate Organization"
-        : "Activate Organization"}
-</button>
+
+                    {canChangeStatus ? (
+                        <button
+                            type="button"
+                            className={
+                                isActive
+                                    ? "deactivate-organization-button"
+                                    : "activate-organization-button"
+                            }
+                            onClick={openStatusModal}
+                            disabled={updatingStatus}
+                        >
+                            {isActive ? (
+                                <XCircle size={17} />
+                            ) : (
+                                <CheckCircle2 size={17} />
+                            )}
+
+                            {isActive
+                                ? "Deactivate Organization"
+                                : "Activate Organization"}
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            className="deactivate-organization-button"
+                            disabled
+                            title={
+                                status === "CLOSED"
+                                    ? "Closed organizations cannot be reactivated"
+                                    : "Organization status is unavailable"
+                            }
+                        >
+                            {status === "CLOSED"
+                                ? "Organization Closed"
+                                : "Status Unavailable"}
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* Deactivate Modal */}
-            {showDeactivateModal && (
-                <div className="details-modal-overlay">
-                    <div className="details-modal">
-
-                        <div className="details-modal-icon">
-                            <XCircle size={28} />
+            {/* Activate/deactivate confirmation modal */}
+            {showStatusModal && (
+                <div
+                    className="organization-details-modal-overlay"
+                    onMouseDown={(event) => {
+                        if (
+                            event.target === event.currentTarget
+                        ) {
+                            closeStatusModal();
+                        }
+                    }}
+                >
+                    <div
+                        className="organization-details-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="organization-status-modal-title"
+                    >
+                        <div className="modal-icon">
+                            {isActive ? (
+                                <XCircle size={28} />
+                            ) : (
+                                <CheckCircle2 size={28} />
+                            )}
                         </div>
 
-                        <h2>Deactivate Organization?</h2>
+                        <h2 id="organization-status-modal-title">
+                            {isActive
+                                ? "Deactivate Organization?"
+                                : "Activate Organization?"}
+                        </h2>
 
                         <p>
-                            Are you sure you want to deactivate{" "}
-                            <strong>
-                                {organization.name}
-                            </strong>
-                            ?
+                            Are you sure you want to{" "}
+                            {isActive
+                                ? "deactivate"
+                                : "activate"}{" "}
+                            <strong>{organization.name}</strong>?
                         </p>
 
-                        <p className="details-modal-warning">
-                            This organization will no longer be
-                            active on the platform.
-                        </p>
+                        {isActive && (
+                            <p className="modal-warning">
+                                This organization will become
+                                suspended. You can activate it again
+                                later.
+                            </p>
+                        )}
 
-                        <div className="details-modal-actions">
+                        {!isActive && (
+                            <p className="modal-warning">
+                                This organization will become active
+                                again.
+                            </p>
+                        )}
+
+                        <div className="modal-actions">
                             <button
-                                className="details-secondary-button"
-                                onClick={() =>
-                                    setShowDeactivateModal(false)
-                                }
-                                disabled={deactivating}
+                                type="button"
+                                className="cancel-button"
+                                onClick={closeStatusModal}
+                                disabled={updatingStatus}
                             >
                                 Cancel
                             </button>
 
                             <button
-                                className="details-danger-button"
-                                onClick={handleDeactivate}
-                                disabled={deactivating}
+                                type="button"
+                                className={
+                                    isActive
+                                        ? "confirm-disable-button"
+                                        : "confirm-enable-button"
+                                }
+                                onClick={handleStatusChange}
+                                disabled={updatingStatus}
                             >
-                                {deactivating ? (
+                                {updatingStatus ? (
                                     <>
                                         <Loader2
-                                            size={17}
+                                            size={16}
                                             className="details-spin"
                                         />
-                                        Deactivating...
+                                        Updating...
                                     </>
+                                ) : isActive ? (
+                                    "Deactivate"
                                 ) : (
-                                    <>
-                                        <XCircle size={17} />
-                                        Deactivate
-                                    </>
+                                    "Activate"
                                 )}
                             </button>
                         </div>
-
                     </div>
                 </div>
             )}
-
-            {showStatusModal && organization && (
-    <div className="organization-details-modal-overlay">
-
-        <div className="organization-details-modal">
-
-            <div className="modal-icon">
-                {organization.active
-                    ? "⚠️"
-                    : "✓"}
-            </div>
-
-            <h2>
-                {organization.active
-                    ? "Deactivate Organization?"
-                    : "Activate Organization?"}
-            </h2>
-
-            <p>
-                Are you sure you want to{" "}
-                {organization.active
-                    ? "deactivate"
-                    : "activate"}{" "}
-                <strong>
-                    {organization.name}
-                </strong>
-                ?
-            </p>
-
-            {organization.active && (
-                <p className="modal-warning">
-                    This organization will become
-                    inactive.
-                </p>
-            )}
-
-            <div className="modal-actions">
-
-                <button
-                    className="cancel-button"
-                    onClick={() =>
-                        setShowStatusModal(false)
-                    }
-                    disabled={updatingStatus}
-                >
-                    Cancel
-                </button>
-
-                <button
-                    className={
-                        organization.active
-                            ? "confirm-disable-button"
-                            : "confirm-enable-button"
-                    }
-                    onClick={handleStatusChange}
-                    disabled={updatingStatus}
-                >
-                    {updatingStatus
-                        ? "Updating..."
-                        : organization.active
-                        ? "Deactivate"
-                        : "Activate"}
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-)}
         </div>
     );
 };

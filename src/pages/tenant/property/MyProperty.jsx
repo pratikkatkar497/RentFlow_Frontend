@@ -1,659 +1,582 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-    Building2,
-    CalendarDays,
-    Car,
-    CheckCircle2,
-    ChevronRight,
-    Home,
-    IndianRupee,
-    MapPin,
-    RefreshCw,
-    User,
-    Waves,
-    XCircle
+  Building2,
+  CheckCircle2,
+  ChevronRight,
+  Home,
+  MapPin,
+  RefreshCw,
+  UserRound,
+  XCircle,
+  FileText,
+  Layers,
+  MapPinned,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
+import { Link } from "react-router-dom";
 import { getMyProperty } from "../../../services/propertyService";
 import "./MyProperty.css";
 
-const MyProperty = () => {
-
-    const navigate = useNavigate();
-
-    const [property, setProperty] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [error, setError] = useState("");
-
-    const fetchProperty = useCallback(async (isRefresh = false) => {
-
-        try {
-
-            if (isRefresh) {
-                setRefreshing(true);
-            } else {
-                setLoading(true);
-            }
-
-            setError("");
-
-            const response = await getMyProperty();
-
-            if (!response?.success) {
-                throw new Error(
-                    response?.message || "Unable to fetch property details."
-                );
-            }
-
-            setProperty(response.data || null);
-
-        } catch (err) {
-
-            console.error("Failed to fetch tenant property:", err);
-
-            if (err.response?.status === 401) {
-                setError("Your session has expired. Please login again.");
-            } else if (err.response?.status === 403) {
-                setError("You are not authorized to view this property.");
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                    err.message ||
-                    "Unable to load your property details."
-                );
-            }
-
-        } finally {
-
-            setLoading(false);
-            setRefreshing(false);
-        }
-
-    }, []);
-
-    useEffect(() => {
-        fetchProperty();
-    }, [fetchProperty]);
-
-    const formatCurrency = (value) => {
-
-        if (
-            value === null ||
-            value === undefined ||
-            value === "" ||
-            Number.isNaN(Number(value))
-        ) {
-            return "—";
-        }
-
-        return `₹${Number(value).toLocaleString("en-IN", {
-            maximumFractionDigits: 2
-        })}`;
-    };
-
-    const formatNumber = (value) => {
-
-        if (
-            value === null ||
-            value === undefined ||
-            value === "" ||
-            Number.isNaN(Number(value))
-        ) {
-            return "—";
-        }
-
-        return Number(value).toLocaleString("en-IN");
-    };
-
-    const getPropertyTypeLabel = (type) => {
-
-        if (!type) {
-            return "Property";
-        }
-
-        return type
-            .toLowerCase()
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (char) => char.toUpperCase());
-    };
-
-    const getStatusClass = (status) => {
-
-        switch (status) {
-            case "RENTED":
-                return "property-status-rented";
-
-            case "AVAILABLE":
-                return "property-status-available";
-
-            case "MAINTENANCE":
-                return "property-status-maintenance";
-
-            default:
-                return "property-status-default";
-        }
-    };
-
-    const getStatusLabel = (status) => {
-
-        if (!status) {
-            return "Unknown";
-        }
-
-        return status
-            .toLowerCase()
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (char) => char.toUpperCase());
-    };
-
-    const getFullAddress = () => {
-
-        if (!property) {
-            return "";
-        }
-
-        return [
-            property.addressLine1,
-            property.addressLine2,
-            property.city,
-            property.state,
-            property.country,
-            property.postalCode
-        ]
-            .filter(Boolean)
-            .join(", ");
-    };
-
-    if (loading) {
-        return (
-            <div className="my-property-page">
-
-                <div className="my-property-header">
-                    <div>
-                        <div className="property-skeleton skeleton-title"></div>
-                        <div className="property-skeleton skeleton-subtitle"></div>
-                    </div>
-
-                    <div className="property-skeleton skeleton-button"></div>
-                </div>
-
-                <div className="property-skeleton-hero">
-                    <div className="property-skeleton skeleton-icon"></div>
-
-                    <div className="property-skeleton-content">
-                        <div className="property-skeleton skeleton-hero-title"></div>
-                        <div className="property-skeleton skeleton-hero-text"></div>
-                    </div>
-                </div>
-
-                <div className="property-content-grid">
-
-                    <div className="property-skeleton-panel">
-                        <div className="property-skeleton skeleton-panel-title"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                    </div>
-
-                    <div className="property-skeleton-panel">
-                        <div className="property-skeleton skeleton-panel-title"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                        <div className="property-skeleton skeleton-row"></div>
-                    </div>
-
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div className="my-property-page">
-
-            {/* HEADER */}
-            <div className="my-property-header">
-
-                <div>
-                    <h1>My Property</h1>
-                    <p>
-                        View details about the property currently assigned to you.
-                    </p>
-                </div>
-
-                <button
-                    type="button"
-                    className="property-refresh-btn"
-                    onClick={() => fetchProperty(true)}
-                    disabled={refreshing}
-                >
-                    <RefreshCw
-                        size={17}
-                        className={refreshing ? "refresh-spinning" : ""}
-                    />
-
-                    <span>
-                        {refreshing ? "Refreshing..." : "Refresh"}
-                    </span>
-                </button>
-
-            </div>
-
-            {/* ERROR */}
-            {error && (
-                <div className="property-error-state">
-
-                    <div className="property-error-icon">
-                        <XCircle size={28} />
-                    </div>
-
-                    <div className="property-error-content">
-                        <h3>Unable to load property</h3>
-                        <p>{error}</p>
-
-                        <button
-                            type="button"
-                            onClick={() => fetchProperty()}
-                        >
-                            Try Again
-                        </button>
-                    </div>
-
-                </div>
-            )}
-
-            {/* NO PROPERTY */}
-            {!error && !property && (
-                <div className="property-empty-state">
-
-                    <div className="property-empty-icon">
-                        <Building2 size={34} />
-                    </div>
-
-                    <h2>No Property Assigned</h2>
-
-                    <p>
-                        You currently don't have a property assigned to your
-                        tenant account.
-                    </p>
-
-                    <button
-                        type="button"
-                        onClick={() => navigate("/tenant/dashboard")}
-                    >
-                        Go to Dashboard
-                    </button>
-
-                </div>
-            )}
-
-            {/* PROPERTY */}
-            {!error && property && (
-                <>
-                    {/* HERO */}
-                    <section className="property-overview-card">
-
-                        <div className="property-overview-icon">
-                            <Building2 size={30} />
-                        </div>
-
-                        <div className="property-overview-main">
-
-                            <div className="property-overview-title-row">
-
-                                <div>
-                                    <span className="property-eyebrow">
-                                        Assigned Property
-                                    </span>
-
-                                    <h2>{property.propertyName}</h2>
-                                </div>
-
-                                <span
-                                    className={`property-status-badge ${getStatusClass(
-                                        property.status
-                                    )}`}
-                                >
-                                    <CheckCircle2 size={14} />
-                                    {getStatusLabel(property.status)}
-                                </span>
-
-                            </div>
-
-                            <p className="property-overview-description">
-                                {property.description ||
-                                    "No property description available."}
-                            </p>
-
-                            <div className="property-overview-meta">
-
-                                <span>
-                                    <Home size={15} />
-                                    {getPropertyTypeLabel(property.propertyType)}
-                                </span>
-
-                                <span>
-                                    <Home size={15} />
-                                    {formatNumber(property.bedrooms)} Bedrooms
-                                </span>
-
-                                <span>
-                                    <Waves size={15} />
-                                    {formatNumber(property.bathrooms)} Bathrooms
-                                </span>
-
-                                <span>
-                                    <Building2 size={15} />
-                                    {formatNumber(property.area)} sq. ft.
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </section>
-
-                    {/* MAIN CONTENT */}
-                    <div className="property-content-grid">
-
-                        {/* PROPERTY DETAILS */}
-                        <section className="property-panel">
-
-                            <div className="property-panel-header">
-                                <div className="property-panel-icon">
-                                    <Building2 size={18} />
-                                </div>
-
-                                <div>
-                                    <h3>Property Details</h3>
-                                    <p>Basic information about your home</p>
-                                </div>
-                            </div>
-
-                            <div className="property-details-list">
-
-                                <div className="property-detail-row">
-                                    <span>Property Type</span>
-                                    <strong>
-                                        {getPropertyTypeLabel(
-                                            property.propertyType
-                                        )}
-                                    </strong>
-                                </div>
-
-                                <div className="property-detail-row">
-                                    <span>Bedrooms</span>
-                                    <strong>
-                                        {formatNumber(property.bedrooms)}
-                                    </strong>
-                                </div>
-
-                                <div className="property-detail-row">
-                                    <span>Bathrooms</span>
-                                    <strong>
-                                        {formatNumber(property.bathrooms)}
-                                    </strong>
-                                </div>
-
-                                <div className="property-detail-row">
-                                    <span>Area</span>
-                                    <strong>
-                                        {property.area
-                                            ? `${formatNumber(property.area)} sq. ft.`
-                                            : "—"}
-                                    </strong>
-                                </div>
-
-                                <div className="property-detail-row">
-                                    <span>Parking</span>
-                                    <strong>
-                                        {property.parkingAvailable ? (
-                                            <span className="property-feature-enabled">
-                                                <CheckCircle2 size={14} />
-                                                Available
-                                            </span>
-                                        ) : (
-                                            <span className="property-feature-disabled">
-                                                <XCircle size={14} />
-                                                Not Available
-                                            </span>
-                                        )}
-                                    </strong>
-                                </div>
-
-                                <div className="property-detail-row">
-                                    <span>Balcony</span>
-                                    <strong>
-                                        {property.balconyAvailable ? (
-                                            <span className="property-feature-enabled">
-                                                <CheckCircle2 size={14} />
-                                                Available
-                                            </span>
-                                        ) : (
-                                            <span className="property-feature-disabled">
-                                                <XCircle size={14} />
-                                                Not Available
-                                            </span>
-                                        )}
-                                    </strong>
-                                </div>
-
-                            </div>
-
-                        </section>
-
-                        {/* RENT */}
-                        <section className="property-panel">
-
-                            <div className="property-panel-header">
-                                <div className="property-panel-icon rent-panel-icon">
-                                    <IndianRupee size={18} />
-                                </div>
-
-                                <div>
-                                    <h3>Rent & Deposit</h3>
-                                    <p>Your property financial details</p>
-                                </div>
-                            </div>
-
-                            <div className="property-financial-grid">
-
-                                <div className="property-financial-card">
-                                    <span>Monthly Rent</span>
-                                    <strong>
-                                        {formatCurrency(property.monthlyRent)}
-                                    </strong>
-                                    <small>Per month</small>
-                                </div>
-
-                                <div className="property-financial-card">
-                                    <span>Security Deposit</span>
-                                    <strong>
-                                        {formatCurrency(
-                                            property.securityDeposit
-                                        )}
-                                    </strong>
-                                    <small>Deposit amount</small>
-                                </div>
-
-                                <div className="property-financial-card">
-                                    <span>Maintenance</span>
-                                    <strong>
-                                        {formatCurrency(
-                                            property.maintenanceCharge
-                                        )}
-                                    </strong>
-                                    <small>Monthly charge</small>
-                                </div>
-
-                            </div>
-
-                        </section>
-
-                        {/* ADDRESS */}
-                        <section className="property-panel">
-
-                            <div className="property-panel-header">
-                                <div className="property-panel-icon address-panel-icon">
-                                    <MapPin size={18} />
-                                </div>
-
-                                <div>
-                                    <h3>Property Address</h3>
-                                    <p>Location of your assigned property</p>
-                                </div>
-                            </div>
-
-                            <div className="property-address">
-
-                                <MapPin size={20} />
-
-                                <div>
-                                    <strong>
-                                        {property.addressLine1 || "Address unavailable"}
-                                    </strong>
-
-                                    {property.addressLine2 && (
-                                        <span>{property.addressLine2}</span>
-                                    )}
-
-                                    <span>
-                                        {[
-                                            property.city,
-                                            property.state,
-                                            property.postalCode
-                                        ]
-                                            .filter(Boolean)
-                                            .join(", ")}
-                                    </span>
-
-                                    {property.country && (
-                                        <span>{property.country}</span>
-                                    )}
-                                </div>
-
-                            </div>
-
-                        </section>
-
-                        {/* OWNER */}
-                        <section className="property-panel">
-
-                            <div className="property-panel-header">
-                                <div className="property-panel-icon owner-panel-icon">
-                                    <User size={18} />
-                                </div>
-
-                                <div>
-                                    <h3>Property Owner</h3>
-                                    <p>Your property's owner</p>
-                                </div>
-                            </div>
-
-                            <div className="property-owner-card">
-
-                                <div className="property-owner-avatar">
-                                    <User size={20} />
-                                </div>
-
-                                <div>
-                                    <span>Owner</span>
-                                    <strong>
-                                        {property.ownerName || "Owner unavailable"}
-                                    </strong>
-                                </div>
-
-                            </div>
-
-                        </section>
-
-                    </div>
-
-                    {/* QUICK ACTIONS */}
-                    <section className="property-quick-actions">
-
-                        <div className="quick-actions-heading">
-                            <div>
-                                <h3>Quick Actions</h3>
-                                <p>Manage your rental information</p>
-                            </div>
-                        </div>
-
-                        <div className="quick-actions-grid">
-
-                            <button
-                                type="button"
-                                onClick={() => navigate("/tenant/lease")}
-                            >
-                                <div className="quick-action-icon">
-                                    <CalendarDays size={19} />
-                                </div>
-
-                                <div>
-                                    <strong>My Lease</strong>
-                                    <span>
-                                        View your lease details
-                                    </span>
-                                </div>
-
-                                <ChevronRight size={17} />
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => navigate("/tenant/payments")}
-                            >
-                                <div className="quick-action-icon payment-action-icon">
-                                    <IndianRupee size={19} />
-                                </div>
-
-                                <div>
-                                    <strong>Payments</strong>
-                                    <span>
-                                        View rent and payment history
-                                    </span>
-                                </div>
-
-                                <ChevronRight size={17} />
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    navigate("/tenant/maintenance")
-                                }
-                            >
-                                <div className="quick-action-icon maintenance-action-icon">
-                                    <Car size={19} />
-                                </div>
-
-                                <div>
-                                    <strong>Maintenance</strong>
-                                    <span>
-                                        View maintenance requests
-                                    </span>
-                                </div>
-
-                                <ChevronRight size={17} />
-                            </button>
-
-                        </div>
-
-                    </section>
-
-                    <div className="property-address-hidden">
-                        {getFullAddress()}
-                    </div>
-                </>
-            )}
-
-        </div>
-    );
+// Build a readable property address.
+const getFullAddress = (property) => {
+  if (!property) return "Address not available";
+
+  const addressParts = [
+    property.addressLine1,
+    property.addressLine2,
+    property.city,
+    property.state,
+    property.postalCode,
+    property.country,
+  ];
+
+  return (
+    addressParts
+      .filter(
+        (value) =>
+          value !== null &&
+          value !== undefined &&
+          String(value).trim() !== ""
+      )
+      .join(", ") || "Address not available"
+  );
 };
 
-export default MyProperty;
+// Convert enum values into readable labels.
+const formatLabel = (value) => {
+  if (value === null || value === undefined || value === "") {
+    return "Not specified";
+  }
 
+  return String(value)
+    .toLowerCase()
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+};
+
+// Return a CSS class for property status.
+const getStatusClass = (status) => {
+  switch (String(status || "").toUpperCase()) {
+    case "AVAILABLE":
+    case "ACTIVE":
+      return "status-active";
+
+    case "OCCUPIED":
+      return "status-occupied";
+
+    case "INACTIVE":
+    case "MAINTENANCE":
+      return "status-inactive";
+
+    default:
+      return "status-default";
+  }
+};
+
+// Safely handle the API response whether it is wrapped or unwrapped.
+const extractProperty = (response) => {
+  let data = response;
+
+  // Supports { data: { data: property } }
+  // and { data: property }.
+  for (let i = 0; i < 3; i += 1) {
+    if (
+      data &&
+      typeof data === "object" &&
+      data.id !== undefined &&
+      data.id !== null
+    ) {
+      return data;
+    }
+
+    if (
+      data &&
+      typeof data === "object" &&
+      data.data !== undefined
+    ) {
+      data = data.data;
+      continue;
+    }
+
+    break;
+  }
+
+  return null;
+};
+
+function MyProperty() {
+  const [property, setProperty] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const fetchProperty = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      setError("");
+
+      const response = await getMyProperty();
+
+      // Helpful for debugging API response issues.
+      console.log("My Property API response:", response);
+
+      const propertyData = extractProperty(response);
+
+      console.log("Parsed property:", propertyData);
+
+      if (!propertyData) {
+        setProperty(null);
+        setError(
+          "The server did not return valid property details. Please refresh or contact your property owner."
+        );
+        return;
+      }
+
+      setProperty(propertyData);
+    } catch (err) {
+      console.error("Failed to load tenant property:", err);
+
+      setProperty(null);
+
+      const status = err?.response?.status;
+      const serverMessage = err?.response?.data?.message;
+
+      if (status === 401) {
+        setError("Your session has expired. Please log in again.");
+      } else if (status === 403) {
+        setError("You are not authorized to view this property.");
+      } else if (status === 404) {
+        setError(
+          "No property was found for your tenant account. Please contact your property owner."
+        );
+      } else {
+        setError(
+          serverMessage ||
+            err?.message ||
+            "Unable to load your property details. Please try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchProperty();
+  }, [fetchProperty]);
+
+  // Loading state.
+  if (loading) {
+    return (
+      <div className="my-property-page">
+        <div className="my-property-header">
+          <div>
+            <h1>My Property</h1>
+            <p>View details about your rented property.</p>
+          </div>
+        </div>
+
+        <div className="property-loading-card">
+          <div className="property-skeleton property-skeleton-title" />
+          <div className="property-skeleton property-skeleton-text" />
+          <div className="property-skeleton property-skeleton-text short" />
+
+          <div className="property-skeleton-grid">
+            {[1, 2, 3, 4].map((item) => (
+              <div
+                className="property-skeleton property-skeleton-box"
+                key={item}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state.
+  if (error) {
+    return (
+      <div className="my-property-page">
+        <div className="my-property-header">
+          <div>
+            <h1>My Property</h1>
+            <p>View details about your rented property.</p>
+          </div>
+
+          <button
+            type="button"
+            className="property-refresh-button"
+            onClick={() => fetchProperty(true)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "spin" : ""}
+            />
+            {refreshing ? "Refreshing..." : "Retry"}
+          </button>
+        </div>
+
+        <div className="property-message-card property-error-card">
+          <XCircle size={42} />
+
+          <h2>Unable to Load Property</h2>
+
+          <p>{error}</p>
+
+          <button
+            type="button"
+            className="property-primary-button"
+            onClick={() => fetchProperty(true)}
+            disabled={refreshing}
+          >
+            {refreshing ? "Trying Again..." : "Try Again"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // No property state.
+  if (!property) {
+    return (
+      <div className="my-property-page">
+        <div className="my-property-header">
+          <div>
+            <h1>My Property</h1>
+            <p>View details about your rented property.</p>
+          </div>
+
+          <button
+            type="button"
+            className="property-refresh-button"
+            onClick={() => fetchProperty(true)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "spin" : ""}
+            />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+
+        <div className="property-message-card">
+          <Building2 size={46} />
+
+          <h2>No Property Assigned</h2>
+
+          <p>
+            No property is currently associated with your tenant account.
+            Please contact your property owner for assistance.
+          </p>
+
+          <Link
+            to="/tenant/dashboard"
+            className="property-primary-button"
+          >
+            Back to Dashboard
+            <ChevronRight size={17} />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const address = getFullAddress(property);
+
+  return (
+    <div className="my-property-page">
+      {/* Page header */}
+      <div className="my-property-header">
+        <div>
+          <div className="property-breadcrumb">
+            <Link to="/tenant/dashboard">Dashboard</Link>
+            <ChevronRight size={14} />
+            <span>My Property</span>
+          </div>
+
+          <h1>My Property</h1>
+          <p>View details about your property and owner.</p>
+        </div>
+
+        <button
+          type="button"
+          className="property-refresh-button"
+          onClick={() => fetchProperty(true)}
+          disabled={refreshing}
+        >
+          <RefreshCw
+            size={16}
+            className={refreshing ? "spin" : ""}
+          />
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
+
+      {/* Property summary */}
+      <section className="property-hero-card">
+        <div className="property-hero-icon">
+          <Building2 size={35} />
+        </div>
+
+        <div className="property-hero-content">
+          <div className="property-title-row">
+            <h2>{property.propertyName || "My Property"}</h2>
+
+            <span
+              className={`property-status-badge ${getStatusClass(
+                property.status
+              )}`}
+            >
+              {formatLabel(property.status)}
+            </span>
+          </div>
+
+          <p className="property-address">
+            <MapPin size={17} />
+            <span>{address}</span>
+          </p>
+
+          <div className="property-hero-tags">
+            <span>
+              <Home size={15} />
+              {formatLabel(property.propertyType)}
+            </span>
+
+            <span>Property ID: {property.id}</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="property-content-grid">
+        {/* Property information */}
+        <section className="property-section-card">
+          <div className="property-section-heading">
+            <div className="property-section-icon">
+              <Home size={20} />
+            </div>
+
+            <div>
+              <h3>Property Information</h3>
+              <p>Basic details about your property</p>
+            </div>
+          </div>
+
+          <div className="property-details-grid">
+            <div className="property-detail-item">
+              <span>Property Name</span>
+              <strong>{property.propertyName || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Property ID</span>
+              <strong>{property.id ?? "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Property Type</span>
+              <strong>{formatLabel(property.propertyType)}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Status</span>
+              <strong>{formatLabel(property.status)}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Total Units</span>
+              <strong>{property.totalUnits ?? "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Occupied Units</span>
+              <strong>{property.occupiedUnits ?? "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Available Units</span>
+              <strong>{property.availableUnits ?? "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Units Under Maintenance</span>
+              <strong>
+                {property.maintenanceUnits ?? "Not specified"}
+              </strong>
+            </div>
+          </div>
+        </section>
+
+        {/* Property address */}
+        <section className="property-section-card">
+          <div className="property-section-heading">
+            <div className="property-section-icon address-icon">
+              <MapPinned size={20} />
+            </div>
+
+            <div>
+              <h3>Property Address</h3>
+              <p>Location and address information</p>
+            </div>
+          </div>
+
+          <div className="property-address-panel">
+            <MapPin size={24} />
+            <p>{address}</p>
+          </div>
+
+          <div className="property-details-grid">
+            <div className="property-detail-item">
+              <span>Address Line 1</span>
+              <strong>{property.addressLine1 || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Address Line 2</span>
+              <strong>{property.addressLine2 || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>City</span>
+              <strong>{property.city || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>State</span>
+              <strong>{property.state || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Postal Code</span>
+              <strong>{property.postalCode || "Not specified"}</strong>
+            </div>
+
+            <div className="property-detail-item">
+              <span>Country</span>
+              <strong>{property.country || "Not specified"}</strong>
+            </div>
+          </div>
+        </section>
+
+        {/* Owner information */}
+        <section className="property-section-card">
+          <div className="property-section-heading">
+            <div className="property-section-icon owner-icon">
+              <UserRound size={20} />
+            </div>
+
+            <div>
+              <h3>Owner Information</h3>
+              <p>Details of your property owner</p>
+            </div>
+          </div>
+
+          <div className="property-owner-row">
+            <div className="property-owner-avatar">
+              <UserRound size={25} />
+            </div>
+
+            <div>
+              <span>Owner Name</span>
+              <strong>{property.ownerName || "Not specified"}</strong>
+            </div>
+          </div>
+
+          <div className="property-detail-item">
+            <span>Owner ID</span>
+            <strong>{property.ownerId ?? "Not specified"}</strong>
+          </div>
+        </section>
+
+        {/* Property description */}
+        <section className="property-section-card">
+          <div className="property-section-heading">
+            <div className="property-section-icon description-icon">
+              <FileText size={20} />
+            </div>
+
+            <div>
+              <h3>Property Description</h3>
+              <p>Additional information from the owner</p>
+            </div>
+          </div>
+
+          <p className="property-description">
+            {property.description ||
+              "The owner has not provided a property description."}
+          </p>
+
+          <div className="property-description-footer">
+            <Layers size={17} />
+            <span>
+              {formatLabel(property.propertyType)} · Property #{property.id}
+            </span>
+          </div>
+        </section>
+      </div>
+
+      {/* Tenant service shortcuts */}
+      <section className="property-quick-links">
+        <div className="property-section-heading">
+          <div className="property-section-icon">
+            <CheckCircle2 size={20} />
+          </div>
+
+          <div>
+            <h3>Tenant Services</h3>
+            <p>Quick access to your tenant dashboard features</p>
+          </div>
+        </div>
+
+        <div className="property-quick-links-grid">
+          <Link to="/tenant/lease" className="property-quick-link">
+            <FileText size={20} />
+
+            <span>
+              <strong>My Lease</strong>
+              <small>View your lease details</small>
+            </span>
+
+            <ChevronRight size={18} />
+          </Link>
+
+          <Link to="/tenant/payments" className="property-quick-link">
+            <Building2 size={20} />
+
+            <span>
+              <strong>Payments</strong>
+              <small>View payment information</small>
+            </span>
+
+            <ChevronRight size={18} />
+          </Link>
+
+          <Link
+            to="/tenant/maintenance"
+            className="property-quick-link"
+          >
+            <Home size={20} />
+
+            <span>
+              <strong>Maintenance</strong>
+              <small>Property maintenance requests</small>
+            </span>
+
+            <ChevronRight size={18} />
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default MyProperty;

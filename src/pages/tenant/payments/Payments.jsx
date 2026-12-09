@@ -1,811 +1,598 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    AlertCircle,
-    CalendarDays,
-    CheckCircle2,
-    ChevronRight,
-    Clock3,
-    CreditCard,
-    IndianRupee,
-    RefreshCw,
-    WalletCards,
-    XCircle
+  AlertCircle,
+  CalendarDays,
+  CheckCircle2,
+  CreditCard,
+  LoaderCircle,
+  RefreshCw,
+  WalletCards,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
-import { getMyPayments } from "../../../services/paymentService";
+import {
+  createRentRazorpayOrder,
+  getMyPayments,
+  verifyRentRazorpayPayment,
+} from "../../../services/paymentService";
 import "./Payments.css";
 
-const Payments = () => {
-
-    const navigate = useNavigate();
-
-    const [payments, setPayments] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [error, setError] = useState("");
-    const [activeFilter, setActiveFilter] = useState("ALL");
-
-    const fetchPayments = useCallback(async (isRefresh = false) => {
-
-        try {
-
-            if (isRefresh) {
-                setRefreshing(true);
-            } else {
-                setLoading(true);
-            }
-
-            setError("");
-
-            const response = await getMyPayments();
-
-            if (!response?.success) {
-                throw new Error(
-                    response?.message || "Unable to fetch payments."
-                );
-            }
-
-            /*
-             * Backend may return either:
-             * 1. a direct array
-             * 2. paginated response containing content
-             */
-            const data = response.data;
-
-            if (Array.isArray(data)) {
-                setPayments(data);
-            } else if (Array.isArray(data?.content)) {
-                setPayments(data.content);
-            } else {
-                setPayments([]);
-            }
-
-        } catch (err) {
-
-            console.error("Failed to fetch tenant payments:", err);
-
-            if (err.response?.status === 401) {
-                setError(
-                    "Your session has expired. Please login again."
-                );
-            } else if (err.response?.status === 403) {
-                setError(
-                    "You are not authorized to view your payments."
-                );
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                    err.message ||
-                    "Unable to load your payment history."
-                );
-            }
-
-        } finally {
-
-            setLoading(false);
-            setRefreshing(false);
-        }
-
-    }, []);
-
-    useEffect(() => {
-        fetchPayments();
-    }, [fetchPayments]);
-
-    const formatCurrency = (value) => {
-
-        if (
-            value === null ||
-            value === undefined ||
-            value === "" ||
-            Number.isNaN(Number(value))
-        ) {
-            return "—";
-        }
-
-        return `₹${Number(value).toLocaleString("en-IN", {
-            maximumFractionDigits: 2
-        })}`;
-    };
-
-    const formatDate = (dateString) => {
-
-        if (!dateString) {
-            return "—";
-        }
-
-        const parts = String(dateString).split("-");
-
-        if (parts.length !== 3) {
-            return "—";
-        }
-
-        const [year, month, day] = parts;
-
-        const date = new Date(
-            Number(year),
-            Number(month) - 1,
-            Number(day)
-        );
-
-        if (Number.isNaN(date.getTime())) {
-            return "—";
-        }
-
-        return date.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric"
-        });
-    };
-
-    const normalizeStatus = (status) => {
-        return String(status || "").toUpperCase();
-    };
-
-    const getStatusLabel = (status) => {
-
-        const normalized = normalizeStatus(status);
-
-        if (!normalized) {
-            return "Unknown";
-        }
-
-        return normalized
-            .toLowerCase()
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (char) => char.toUpperCase());
-    };
-
-    const getStatusClass = (status) => {
-
-        switch (normalizeStatus(status)) {
-
-            case "PAID":
-                return "payment-status-paid";
-
-            case "PENDING":
-                return "payment-status-pending";
-
-            case "OVERDUE":
-                return "payment-status-overdue";
-
-            case "FAILED":
-                return "payment-status-failed";
-
-            case "CANCELLED":
-                return "payment-status-cancelled";
-
-            default:
-                return "payment-status-default";
-        }
-    };
-
-    const getStatusIcon = (status, size = 14) => {
-
-        switch (normalizeStatus(status)) {
-
-            case "PAID":
-                return <CheckCircle2 size={size} />;
-
-            case "PENDING":
-                return <Clock3 size={size} />;
-
-            case "OVERDUE":
-                return <AlertCircle size={size} />;
-
-            case "FAILED":
-            case "CANCELLED":
-                return <XCircle size={size} />;
-
-            default:
-                return <CreditCard size={size} />;
-        }
-    };
-
-    const filteredPayments = useMemo(() => {
-
-        if (activeFilter === "ALL") {
-            return payments;
-        }
-
-        return payments.filter(
-            (payment) =>
-                normalizeStatus(payment?.status) === activeFilter
-        );
-
-    }, [payments, activeFilter]);
-
-    const summary = useMemo(() => {
-
-        return payments.reduce(
-            (result, payment) => {
-
-                const amount = Number(payment?.amount);
-
-                if (Number.isNaN(amount)) {
-                    return result;
-                }
-
-                result.total += amount;
-
-                switch (normalizeStatus(payment?.status)) {
-
-                    case "PAID":
-                        result.paid += amount;
-                        break;
-
-                    case "PENDING":
-                        result.pending += amount;
-                        break;
-
-                    case "OVERDUE":
-                        result.overdue += amount;
-                        break;
-
-                    default:
-                        break;
-                }
-
-                return result;
-            },
-            {
-                total: 0,
-                paid: 0,
-                pending: 0,
-                overdue: 0
-            }
-        );
-
-    }, [payments]);
-
-    const getPropertyName = (payment) => {
-        return payment?.propertyName || "Rental Property";
-    };
-
-    if (loading) {
-        return (
-            <div className="tenant-payments-page">
-
-                <div className="tenant-payments-header">
-                    <div>
-                        <div className="payments-skeleton payments-title"></div>
-                        <div className="payments-skeleton payments-subtitle"></div>
-                    </div>
-
-                    <div className="payments-skeleton payments-button"></div>
-                </div>
-
-                <div className="payments-summary-grid">
-
-                    {[1, 2, 3, 4].map((item) => (
-                        <div
-                            className="payments-summary-card"
-                            key={item}
-                        >
-                            <div className="payments-skeleton payments-summary-icon"></div>
-                            <div className="payments-summary-content">
-                                <div className="payments-skeleton payments-small"></div>
-                                <div className="payments-skeleton payments-amount"></div>
-                            </div>
-                        </div>
-                    ))}
-
-                </div>
-
-                <div className="payments-skeleton payments-filter"></div>
-
-                <div className="payments-table-card">
-
-                    <div className="payments-skeleton payments-table-header"></div>
-
-                    {[1, 2, 3, 4, 5].map((item) => (
-                        <div
-                            className="payments-skeleton payments-table-row"
-                            key={item}
-                        ></div>
-                    ))}
-
-                </div>
-
-            </div>
-        );
+const getApiMessage = (error, fallback) =>
+  error?.response?.data?.message || error?.message || fallback;
+
+const unwrapPayments = (response) => {
+  let result = response?.data ?? response;
+  result = result?.data ?? result;
+
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.content)) return result.content;
+
+  return [];
+};
+
+const normalizeStatus = (status) => String(status || "").toUpperCase();
+
+const normalizeType = (type) => String(type || "").toUpperCase();
+
+const getPaymentLabel = (payment) => {
+  const type = normalizeType(payment?.paymentType);
+
+  switch (type) {
+    case "SECURITY_DEPOSIT":
+      return "Security Deposit";
+    case "MAINTENANCE":
+      return "Maintenance";
+    case "RENT":
+      return "Rent";
+    default:
+      return payment?.paymentType || "Payment";
+  }
+};
+
+const formatCurrency = (value) => {
+  const amount = Number(value);
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    !Number.isFinite(amount)
+  ) {
+    return "—";
+  }
+
+  return amount.toLocaleString("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  });
+};
+
+const formatDate = (value) => {
+  if (!value) return "—";
+
+  const parts = String(value).slice(0, 10).split("-");
+  if (parts.length !== 3) return "—";
+
+  const date = new Date(
+    Number(parts[0]),
+    Number(parts[1]) - 1,
+    Number(parts[2]),
+  );
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const loadRazorpayScript = () =>
+  new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
     }
 
+    const src = "https://checkout.razorpay.com/v1/checkout.js";
+    let script = document.querySelector(`script[src="${src}"]`);
+
+    if (script) {
+      if (script.dataset.loaded === "true") {
+        resolve(Boolean(window.Razorpay));
+        return;
+      }
+
+      script.addEventListener("load", () => resolve(Boolean(window.Razorpay)), {
+        once: true,
+      });
+      script.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+
+    script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = "true";
+      resolve(Boolean(window.Razorpay));
+    };
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+
+const Payments = () => {
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutMessage, setCheckoutMessage] = useState("");
+  const [checkoutPaymentId, setCheckoutPaymentId] = useState(null);
+  const [filter, setFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+
+  const fetchPayments = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+
+    setError("");
+
+    try {
+      const response = await getMyPayments();
+
+      if (response?.success === false) {
+        throw new Error(response.message || "Unable to load payments.");
+      }
+
+      setPayments(unwrapPayments(response));
+    } catch (err) {
+      setError(getApiMessage(err, "Unable to load your payments."));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPayments();
+  }, [fetchPayments]);
+
+  const handlePayPayment = async (payment) => {
+    const paymentId = payment?.id;
+    const type = normalizeType(payment?.paymentType);
+    const status = normalizeStatus(payment?.status);
+
+    if (!paymentId || checkoutPaymentId !== null) return;
+
+    if (!["RENT", "SECURITY_DEPOSIT", "MAINTENANCE"].includes(type)) {
+      setCheckoutError(
+        "Online payment is not supported for this payment type.",
+      );
+      return;
+    }
+
+    if (!["PENDING", "OVERDUE"].includes(status)) {
+      setCheckoutError("Only pending or overdue payments can be paid.");
+      return;
+    }
+
+    const label = {
+      RENT: "Rent",
+      SECURITY_DEPOSIT: "Security deposit",
+      MAINTENANCE: "Maintenance",
+    }[type];
+
+    setCheckoutPaymentId(paymentId);
+    setCheckoutError("");
+    setCheckoutMessage("");
+
+    try {
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded || !window.Razorpay) {
+        throw new Error(
+          "Razorpay Checkout could not be loaded. Please try again.",
+        );
+      }
+
+      const response = await createRentRazorpayOrder(paymentId);
+
+      if (response?.success === false) {
+        throw new Error(
+          response.message || "Could not create a payment order.",
+        );
+      }
+
+      const order = response?.data ?? response;
+
+      if (
+        !order?.keyId ||
+        !order?.orderId ||
+        !Number.isFinite(Number(order?.amount)) ||
+        Number(order.amount) <= 0
+      ) {
+        throw new Error("The server returned invalid Razorpay order details.");
+      }
+
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: Number(order.amount),
+        currency: order.currency || "INR",
+        name: "RentFlow",
+        description: order.description || `${label} payment #${paymentId}`,
+        order_id: order.orderId,
+        theme: { color: "#2563eb" },
+        modal: {
+          ondismiss: () => setCheckoutPaymentId(null),
+        },
+        handler: async (gatewayResponse) => {
+          try {
+            const verification = await verifyRentRazorpayPayment({
+              razorpayOrderId: gatewayResponse.razorpay_order_id,
+              razorpayPaymentId: gatewayResponse.razorpay_payment_id,
+              razorpaySignature: gatewayResponse.razorpay_signature,
+            });
+
+            if (verification?.success === false) {
+              throw new Error(
+                verification.message || "Payment verification failed.",
+              );
+            }
+
+            setCheckoutMessage(
+              `${label} payment has been verified successfully.`,
+            );
+            await fetchPayments(true);
+          } catch (err) {
+            setCheckoutError(
+              getApiMessage(
+                err,
+                "Payment verification is incomplete. Refresh your payment history before trying again.",
+              ),
+            );
+          } finally {
+            setCheckoutPaymentId(null);
+          }
+        },
+      });
+
+      checkout.on("payment.failed", (event) => {
+        setCheckoutError(
+          event?.error?.description ||
+            "Razorpay could not complete the payment. Please try again.",
+        );
+        setCheckoutPaymentId(null);
+      });
+
+      checkout.open();
+    } catch (err) {
+      setCheckoutError(getApiMessage(err, "Unable to start the payment."));
+      setCheckoutPaymentId(null);
+    }
+  };
+
+  const visiblePayments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return payments.filter((payment) => {
+      const status = normalizeStatus(payment.status);
+      const type = normalizeType(payment.paymentType);
+
+      const matchesFilter =
+        filter === "ALL" ||
+        (filter === "DUE" && ["PENDING", "OVERDUE"].includes(status)) ||
+        (filter === "PAID" && status === "PAID") ||
+        (filter === "RENT" && type === "RENT") ||
+        (filter === "SECURITY_DEPOSIT" && type === "SECURITY_DEPOSIT")||
+        (filter === "MAINTENANCE" && type === "MAINTENANCE");
+
+      const searchable = [
+        payment.id,
+        payment.paymentType,
+        payment.status,
+        payment.transactionReference,
+        payment.propertyName,
+        payment.leaseId,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return matchesFilter && (!query || searchable.includes(query));
+    });
+  }, [payments, filter, search]);
+
+  const totalDue = payments
+    .filter((payment) =>
+      ["PENDING", "OVERDUE"].includes(normalizeStatus(payment.status)),
+    )
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+
+  if (loading) {
     return (
-        <div className="tenant-payments-page">
+      <main className="tenant-payments-page">
+        <div className="tenant-payments-loading">
+          <LoaderCircle className="spin" size={28} />
+          <p>Loading your payments…</p>
+        </div>
+      </main>
+    );
+  }
 
-            {/* HEADER */}
-            <div className="tenant-payments-header">
+  return (
+    <main className="tenant-payments-page">
+      <header className="tenant-payments-header">
+        <div>
+          <span className="tenant-eyebrow">ACCOUNT</span>
+          <h1>My Payments</h1>
+          <p>View rent, security deposits, due dates and payment history.</p>
+        </div>
 
-                <div>
-                    <h1>My Payments</h1>
-                    <p>
-                        View your rent payments, due dates, and payment history.
-                    </p>
-                </div>
+        <button
+          type="button"
+          className="tenant-refresh-button"
+          onClick={() => fetchPayments(true)}
+          disabled={refreshing}
+        >
+          <RefreshCw size={16} className={refreshing ? "spin" : ""} />
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </button>
+      </header>
 
-                <button
-                    type="button"
-                    className="payments-refresh-btn"
-                    onClick={() => fetchPayments(true)}
-                    disabled={refreshing}
-                >
-                    <RefreshCw
-                        size={17}
-                        className={
-                            refreshing
-                                ? "payments-refresh-spinning"
-                                : ""
-                        }
-                    />
-                    <span>
-                        {refreshing ? "Refreshing..." : "Refresh"}
-                    </span>
-                </button>
+      {error && (
+        <div className="tenant-alert tenant-alert-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{error}</span>
+          <button type="button" onClick={() => fetchPayments()}>
+            Retry
+          </button>
+        </div>
+      )}
 
+      {checkoutError && (
+        <div className="tenant-alert tenant-alert-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{checkoutError}</span>
+          <button type="button" onClick={() => setCheckoutError("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {checkoutMessage && (
+        <div className="tenant-alert tenant-alert-success" role="status">
+          <CheckCircle2 size={18} />
+          <span>{checkoutMessage}</span>
+          <button type="button" onClick={() => setCheckoutMessage("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <section className="tenant-payment-summary">
+        <article className="tenant-summary-card">
+          <div className="tenant-summary-icon blue">
+            <WalletCards size={21} />
+          </div>
+          <div>
+            <span>Payments recorded</span>
+            <strong>{payments.length}</strong>
+          </div>
+        </article>
+
+        <article className="tenant-summary-card">
+          <div className="tenant-summary-icon amber">
+            <CalendarDays size={21} />
+          </div>
+          <div>
+            <span>Total outstanding</span>
+            <strong>{formatCurrency(totalDue)}</strong>
+          </div>
+        </article>
+
+        <article className="tenant-summary-card">
+          <div className="tenant-summary-icon green">
+            <CheckCircle2 size={21} />
+          </div>
+          <div>
+            <span>Payments completed</span>
+            <strong>
+              {
+                payments.filter(
+                  (payment) => normalizeStatus(payment.status) === "PAID",
+                ).length
+              }
+            </strong>
+          </div>
+        </article>
+      </section>
+
+      <section className="tenant-payments-panel">
+        <div className="tenant-payments-toolbar">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search payment type, ID or reference…"
+            aria-label="Search payments"
+          />
+
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            aria-label="Filter payments"
+          >
+            <option value="ALL">All payments</option>
+            <option value="DUE">Pending and overdue</option>
+            <option value="PAID">Paid</option>
+            <option value="RENT">Rent only</option>
+            <option value="SECURITY_DEPOSIT">Security deposits</option>
+            <option value="MAINTENANCE">Maintenance</option>
+          </select>
+        </div>
+
+        {visiblePayments.length === 0 ? (
+          <div className="tenant-payments-empty">
+            <CreditCard size={34} />
+            <h2>No payments found</h2>
+            <p>Payments matching your selection will appear here.</p>
+          </div>
+        ) : (
+          <>
+            <div className="tenant-payments-table-wrap">
+              <table className="tenant-payments-table">
+                <thead>
+                  <tr>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Due date</th>
+                    <th>Paid date</th>
+                    <th>Status</th>
+                    <th>Transaction</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePayments.map((payment) => {
+                    const status = normalizeStatus(payment.status);
+                    const type = normalizeType(payment.paymentType);
+                    const payable =
+                      ["RENT", "SECURITY_DEPOSIT", "MAINTENANCE"].includes(
+                        type,
+                      ) && ["PENDING", "OVERDUE"].includes(status);
+
+                    return (
+                      <tr key={payment.id}>
+                        <td>
+                          <strong>{getPaymentLabel(payment)}</strong>
+                          <small>Payment #{payment.id}</small>
+                        </td>
+                        <td className="tenant-amount">
+                          {formatCurrency(payment.amount)}
+                        </td>
+                        <td>{formatDate(payment.dueDate)}</td>
+                        <td>{formatDate(payment.paymentDate)}</td>
+                        <td>
+                          <span
+                            className={`tenant-status status-${status.toLowerCase()}`}
+                          >
+                            {status || "UNKNOWN"}
+                          </span>
+                        </td>
+                        <td>{payment.transactionReference || "—"}</td>
+                        <td>
+                          {payable ? (
+                            <button
+                              type="button"
+                              className="tenant-pay-button"
+                              disabled={checkoutPaymentId !== null}
+                              onClick={() => handlePayPayment(payment)}
+                            >
+                              {checkoutPaymentId === payment.id ? (
+                                <>
+                                  <LoaderCircle size={15} className="spin" />
+                                  Processing…
+                                </>
+                              ) : type === "SECURITY_DEPOSIT" ? (
+                                "Pay Deposit"
+                              ) : type === "MAINTENANCE" ? (
+                                "Pay Maintenance"
+                              ) : (
+                                "Pay Rent"
+                              )}
+                            </button>
+                          ) : (
+                            <span className="tenant-no-action">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            {/* ERROR */}
-            {error && (
-                <div className="payments-error-state">
+            <div className="tenant-payment-cards">
+              {visiblePayments.map((payment) => {
+                const status = normalizeStatus(payment.status);
+                const type = normalizeType(payment.paymentType);
+                const payable =
+                  ["RENT", "SECURITY_DEPOSIT"].includes(type) &&
+                  ["PENDING", "OVERDUE"].includes(status);
 
-                    <div className="payments-error-icon">
-                        <XCircle size={28} />
-                    </div>
-
-                    <div className="payments-error-content">
-
-                        <h3>Unable to load payments</h3>
-
-                        <p>{error}</p>
-
-                        <button
-                            type="button"
-                            onClick={() => fetchPayments()}
-                        >
-                            Try Again
-                        </button>
-
-                    </div>
-
-                </div>
-            )}
-
-            {!error && (
-                <>
-
-                    {/* SUMMARY */}
-                    <div className="payments-summary-grid">
-
-                        <div className="payments-summary-card">
-
-                            <div className="payments-summary-top">
-
-                                <div className="payments-summary-icon total">
-                                    <WalletCards size={19} />
-                                </div>
-
-                                <div>
-                                    <span className="payments-summary-label">
-                                        Total
-                                    </span>
-                                    <span className="payments-summary-caption">
-                                        All payments
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <strong>
-                                {formatCurrency(summary.total)}
-                            </strong>
-
-                        </div>
-
-                        <div className="payments-summary-card">
-
-                            <div className="payments-summary-top">
-
-                                <div className="payments-summary-icon paid">
-                                    <CheckCircle2 size={19} />
-                                </div>
-
-                                <div>
-                                    <span className="payments-summary-label">
-                                        Paid
-                                    </span>
-                                    <span className="payments-summary-caption">
-                                        Completed payments
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <strong>
-                                {formatCurrency(summary.paid)}
-                            </strong>
-
-                        </div>
-
-                        <div className="payments-summary-card">
-
-                            <div className="payments-summary-top">
-
-                                <div className="payments-summary-icon pending">
-                                    <Clock3 size={19} />
-                                </div>
-
-                                <div>
-                                    <span className="payments-summary-label">
-                                        Pending
-                                    </span>
-                                    <span className="payments-summary-caption">
-                                        Awaiting payment
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <strong>
-                                {formatCurrency(summary.pending)}
-                            </strong>
-
-                        </div>
-
-                        <div className="payments-summary-card">
-
-                            <div className="payments-summary-top">
-
-                                <div className="payments-summary-icon overdue">
-                                    <AlertCircle size={19} />
-                                </div>
-
-                                <div>
-                                    <span className="payments-summary-label">
-                                        Overdue
-                                    </span>
-                                    <span className="payments-summary-caption">
-                                        Requires attention
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <strong>
-                                {formatCurrency(summary.overdue)}
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-                    {/* FILTERS */}
-                    <div className="payments-toolbar">
-
-                        <div className="payments-filter-tabs">
-
-                            {[
-                                { label: "All", value: "ALL" },
-                                { label: "Paid", value: "PAID" },
-                                { label: "Pending", value: "PENDING" },
-                                { label: "Overdue", value: "OVERDUE" }
-                            ].map((filter) => (
-
-                                <button
-                                    type="button"
-                                    key={filter.value}
-                                    className={
-                                        activeFilter === filter.value
-                                            ? "active"
-                                            : ""
-                                    }
-                                    onClick={() =>
-                                        setActiveFilter(filter.value)
-                                    }
-                                >
-                                    {filter.label}
-
-                                    <span>
-                                        {filter.value === "ALL"
-                                            ? payments.length
-                                            : payments.filter(
-                                                (payment) =>
-                                                    normalizeStatus(
-                                                        payment?.status
-                                                    ) === filter.value
-                                            ).length}
-                                    </span>
-
-                                </button>
-
-                            ))}
-
-                        </div>
-
-                        <span className="payments-result-count">
-                            {filteredPayments.length}{" "}
-                            {filteredPayments.length === 1
-                                ? "payment"
-                                : "payments"}
+                return (
+                  <article className="tenant-payment-card" key={payment.id}>
+                    <div className="tenant-payment-card-top">
+                      <div>
+                        <span className="tenant-card-label">
+                          {getPaymentLabel(payment)}
                         </span>
-
+                        <strong>#{payment.id}</strong>
+                      </div>
+                      <span
+                        className={`tenant-status status-${status.toLowerCase()}`}
+                      >
+                        {status || "UNKNOWN"}
+                      </span>
                     </div>
 
-                    {/* EMPTY */}
-                    {filteredPayments.length === 0 && (
-                        <div className="payments-empty-state">
+                    <div className="tenant-card-amount">
+                      {formatCurrency(payment.amount)}
+                    </div>
 
-                            <div className="payments-empty-icon">
-                                <CreditCard size={34} />
-                            </div>
+                    <div className="tenant-card-details">
+                      <div>
+                        <span>Due date</span>
+                        <strong>{formatDate(payment.dueDate)}</strong>
+                      </div>
+                      <div>
+                        <span>Paid date</span>
+                        <strong>{formatDate(payment.paymentDate)}</strong>
+                      </div>
+                    </div>
 
-                            <h2>
-                                {payments.length === 0
-                                    ? "No Payment History"
-                                    : "No Payments Found"}
-                            </h2>
-
-                            <p>
-                                {payments.length === 0
-                                    ? "You don't have any payment records yet."
-                                    : `There are no ${activeFilter.toLowerCase()} payments.`}
-                            </p>
-
-                            {activeFilter !== "ALL" && (
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setActiveFilter("ALL")
-                                    }
-                                >
-                                    View All Payments
-                                </button>
-                            )}
-
-                        </div>
+                    {payment.transactionReference && (
+                      <p className="tenant-card-reference">
+                        Reference: {payment.transactionReference}
+                      </p>
                     )}
 
-                    {/* DESKTOP TABLE */}
-                    {filteredPayments.length > 0 && (
-                        <div className="payments-table-card">
-
-                            <div className="payments-table-wrapper">
-
-                                <table className="payments-table">
-
-                                    <thead>
-                                        <tr>
-                                            <th>Payment</th>
-                                            <th>Property</th>
-                                            <th>Due Date</th>
-                                            <th>Payment Date</th>
-                                            <th>Method</th>
-                                            <th>Status</th>
-                                            <th></th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-
-                                        {filteredPayments.map((payment) => (
-
-                                            <tr key={payment.id}>
-
-                                                <td>
-                                                    <div className="payment-amount-cell">
-                                                        <div className="payment-row-icon">
-                                                            <IndianRupee size={16} />
-                                                        </div>
-
-                                                        <div>
-                                                            <strong>
-                                                                {formatCurrency(
-                                                                    payment.amount
-                                                                )}
-                                                            </strong>
-
-                                                            <span>
-                                                                Payment #
-                                                                {payment.id ?? "—"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    <div className="payment-property-cell">
-                                                        <strong>
-                                                            {getPropertyName(
-                                                                payment
-                                                            )}
-                                                        </strong>
-
-                                                        <span>
-                                                            Lease #
-                                                            {payment.leaseId ?? "—"}
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    <div className="payment-date-cell">
-                                                        <CalendarDays size={15} />
-                                                        <span>
-                                                            {formatDate(
-                                                                payment.dueDate
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    <div className="payment-date-cell">
-                                                        <CalendarDays size={15} />
-                                                        <span>
-                                                            {formatDate(
-                                                                payment.paymentDate
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    <span className="payment-method">
-                                                        {payment.paymentMethod ||
-                                                            "—"}
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <span
-                                                        className={`payment-status-badge ${getStatusClass(
-                                                            payment.status
-                                                        )}`}
-                                                    >
-                                                        {getStatusIcon(
-                                                            payment.status
-                                                        )}
-
-                                                        <span>
-                                                            {getStatusLabel(
-                                                                payment.status
-                                                            )}
-                                                        </span>
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <button
-                                                        type="button"
-                                                        className="payment-view-btn"
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/tenant/payments/${payment.id}`
-                                                            )
-                                                        }
-                                                        aria-label={`View payment ${payment.id}`}
-                                                    >
-                                                        <ChevronRight size={17} />
-                                                    </button>
-                                                </td>
-
-                                            </tr>
-
-                                        ))}
-
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                        </div>
+                    {payable && (
+                      <button
+                        type="button"
+                        className="tenant-pay-button tenant-pay-button-full"
+                        disabled={checkoutPaymentId !== null}
+                        onClick={() => handlePayPayment(payment)}
+                      >
+                        {checkoutPaymentId === payment.id ? (
+                          <>
+                            <LoaderCircle size={15} className="spin" />
+                            Processing…
+                          </>
+                        ) : type === "SECURITY_DEPOSIT" ? (
+                          "Pay Security Deposit Online"
+                        ) : type === "MAINTENANCE" ? (
+                          "Pay Maintenance Online"
+                        ) : (
+                          "Pay Rent Online"
+                        )}
+                      </button>
                     )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
 
-                    {/* MOBILE PAYMENT CARDS */}
-                    {filteredPayments.length > 0 && (
-                        <div className="payments-mobile-list">
-
-                            {filteredPayments.map((payment) => (
-
-                                <button
-                                    type="button"
-                                    className="payment-mobile-card"
-                                    key={payment.id}
-                                    onClick={() =>
-                                        navigate(
-                                            `/tenant/payments/${payment.id}`
-                                        )
-                                    }
-                                >
-
-                                    <div className="payment-mobile-top">
-
-                                        <div className="payment-mobile-icon">
-                                            <IndianRupee size={18} />
-                                        </div>
-
-                                        <div className="payment-mobile-amount">
-                                            <strong>
-                                                {formatCurrency(payment.amount)}
-                                            </strong>
-
-                                            <span>
-                                                Payment #{payment.id ?? "—"}
-                                            </span>
-                                        </div>
-
-                                        <span
-                                            className={`payment-status-badge ${getStatusClass(
-                                                payment.status
-                                            )}`}
-                                        >
-                                            {getStatusIcon(
-                                                payment.status,
-                                                13
-                                            )}
-
-                                            <span>
-                                                {getStatusLabel(
-                                                    payment.status
-                                                )}
-                                            </span>
-                                        </span>
-
-                                    </div>
-
-                                    <div className="payment-mobile-property">
-                                        <strong>
-                                            {getPropertyName(payment)}
-                                        </strong>
-
-                                        <span>
-                                            Lease #{payment.leaseId ?? "—"}
-                                        </span>
-                                    </div>
-
-                                    <div className="payment-mobile-meta">
-
-                                        <span>
-                                            <CalendarDays size={14} />
-                                            Due{" "}
-                                            {formatDate(payment.dueDate)}
-                                        </span>
-
-                                        <span>
-                                            <CreditCard size={14} />
-                                            {payment.paymentMethod || "—"}
-                                        </span>
-
-                                    </div>
-
-                                    <div className="payment-mobile-footer">
-
-                                        <span>
-                                            Payment date:{" "}
-                                            {formatDate(payment.paymentDate)}
-                                        </span>
-
-                                        <ChevronRight size={17} />
-
-                                    </div>
-
-                                </button>
-
-                            ))}
-
-                        </div>
-                    )}
-
-                </>
-            )}
-
-        </div>
-    );
+      <p className="tenant-payment-footnote">
+        <CheckCircle2 size={15} />
+        Payments are marked as paid only after the backend verifies the Razorpay
+        transaction.
+      </p>
+    </main>
+  );
 };
 
 export default Payments;
-

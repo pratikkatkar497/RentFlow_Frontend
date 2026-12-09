@@ -46,13 +46,14 @@ export const updateLease = async (id, leaseData) => {
     return response.data;
 };
 
+
 export const activateLease = async (id) => {
-    const response = await api.patch(`/leases/${id}/activate`);
+    const response = await api.post(`/leases/${id}/activate`);
     return response.data;
 };
 
 export const terminateLease = async (id) => {
-    const response = await api.patch(`/leases/${id}/terminate`);
+    const response = await api.post(`/leases/${id}/terminate`);
     return response.data;
 };
 

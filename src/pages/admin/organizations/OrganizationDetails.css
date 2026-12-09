@@ -6,6 +6,49 @@
 
 /* Header */
 
+
+.details-status.suspended {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.details-status.closed {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.details-status.unknown {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.details-inline-error {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.details-inline-error span {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.details-inline-error button {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.deactivate-organization-button:disabled,
+.activate-organization-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
 .organization-details-header {
     display: flex;
     align-items: flex-start;
@@ -678,4 +721,238 @@
 
 .deactivate-organization-button:hover {
     background: #fee2e2;
+}
+
+
+/* =========================================
+   ORGANIZATION 360 - USAGE OVERVIEW
+========================================= */
+
+.organization-usage-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.organization-usage-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fbfdff;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.organization-usage-stat:hover {
+    border-color: #bfdbfe;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.organization-usage-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.organization-usage-stat span {
+    display: block;
+    margin-bottom: 5px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.organization-usage-stat strong {
+    display: block;
+    color: #0f172a;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   SUBSCRIPTION SUMMARY
+========================================= */
+
+.subscription-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.subscription-summary-item {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.subscription-summary-item span {
+    display: block;
+    margin-bottom: 7px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.subscription-summary-item strong {
+    display: block;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.plan-usage-heading {
+    margin: 26px 0 16px;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* =========================================
+   PLAN LIMITS AND PROGRESS BARS
+========================================= */
+
+.plan-limits-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 28px;
+}
+
+.plan-limit-item {
+    min-width: 0;
+}
+
+.plan-limit-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 9px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.plan-limit-label span {
+    font-weight: 500;
+}
+
+.plan-limit-label strong {
+    color: #0f172a;
+    font-weight: 650;
+    text-align: right;
+}
+
+.plan-limit-track {
+    width: 100%;
+    height: 9px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #e2e8f0;
+}
+
+.plan-limit-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: #2563eb;
+    transition: width 0.3s ease;
+}
+
+.plan-limit-fill.near-limit {
+    background: #d97706;
+}
+
+.plan-limit-unavailable {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+/* =========================================
+   OVERVIEW LOADING AND ERROR STATES
+========================================= */
+
+.organization-overview-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fff7f7;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+.organization-overview-muted {
+    padding: 16px;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+    .organization-usage-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .subscription-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .organization-usage-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .subscription-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .plan-limits-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .organization-overview-error {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 480px) {
+    .organization-usage-grid,
+    .subscription-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .organization-usage-stat {
+        padding: 13px;
+    }
+
+    .subscription-summary-item {
+        padding: 13px;
+    }
+
+    .plan-limit-label {
+        font-size: 12px;
+    }
 }

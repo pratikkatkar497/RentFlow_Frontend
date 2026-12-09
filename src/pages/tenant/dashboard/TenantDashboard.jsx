@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Home,
@@ -16,38 +17,23 @@ import {
 } from "lucide-react";
 
 import { getTenantDashboard } from "../../../services/dashboardService";
+import { getMyPayments } from "../../../services/paymentService";
 import "./TenantDashboard.css";
 
 const TenantDashboard = () => {
   const navigate = useNavigate();
 
   const [dashboard, setDashboard] = useState(null);
+  const [nextPaymentRecord, setNextPaymentRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const response = await getTenantDashboard();
-
-      /*
-       * ApiResponse structure:
-       *
-       * {
-       *     success: true,
-       *     message: "...",
-       *     data: {...}
-       * }
-       *
-       * Keep the fallback so the page also works if the
-       * backend service returns the DTO directly.
-       */
       const data = response?.data ?? response;
 
       if (!data || typeof data !== "object") {
@@ -55,34 +41,107 @@ const TenantDashboard = () => {
       }
 
       setDashboard(data);
+
+      // The dashboard DTO does not contain nextPaymentType.
+      // Read the tenant's actual payment records to get paymentType.
+      try {
+        const paymentResponse = await getMyPayments();
+        const paymentData = paymentResponse?.data;
+
+        const records = Array.isArray(paymentData)
+          ? paymentData
+          : Array.isArray(paymentData?.content)
+            ? paymentData.content
+            : Array.isArray(paymentResponse?.content)
+              ? paymentResponse.content
+              : [];
+
+        const unpaidPayments = records
+          .filter((payment) => {
+            if (!payment?.dueDate) return false;
+            if (String(payment.status).toUpperCase() === "PAID") {
+              return false;
+            }
+
+            if (
+              data.leaseId &&
+              payment.leaseId &&
+              String(payment.leaseId) !== String(data.leaseId)
+            ) {
+              return false;
+            }
+
+            return true;
+          })
+          .sort((a, b) => {
+            const dateComparison = String(a.dueDate).localeCompare(
+              String(b.dueDate)
+            );
+
+            if (dateComparison !== 0) return dateComparison;
+
+            // When dates are equal, prefer the record matching
+            // the dashboard's selected amount and status.
+            const aMatches =
+              String(a.amount) === String(data.nextPaymentAmount) &&
+              String(a.status).toUpperCase() ===
+                String(data.nextPaymentStatus).toUpperCase();
+
+            const bMatches =
+              String(b.amount) === String(data.nextPaymentAmount) &&
+              String(b.status).toUpperCase() ===
+                String(data.nextPaymentStatus).toUpperCase();
+
+            return Number(bMatches) - Number(aMatches);
+          });
+
+        // Prefer the payment record matching the dashboard's
+        // due date, amount and status.
+        const matchingPayment = unpaidPayments.find((payment) => {
+          const dateMatches =
+            String(payment.dueDate) === String(data.nextDueDate);
+
+          const amountMatches =
+            data.nextPaymentAmount == null ||
+            Number(payment.amount) === Number(data.nextPaymentAmount);
+
+          const statusMatches =
+            !data.nextPaymentStatus ||
+            String(payment.status).toUpperCase() ===
+              String(data.nextPaymentStatus).toUpperCase();
+
+          return dateMatches && amountMatches && statusMatches;
+        });
+
+        setNextPaymentRecord(matchingPayment || unpaidPayments[0] || null);
+      } catch (paymentError) {
+        // Keep the dashboard usable if the payment list fails.
+        console.error("Unable to load payment type:", paymentError);
+        setNextPaymentRecord(null);
+      }
     } catch (err) {
       console.error("Tenant dashboard error:", err);
 
-      const status = err?.response?.status;
-
-      if (status === 401) {
+      if (err?.response?.status === 401) {
         setError("Your session has expired. Please login again.");
-      } else if (status === 403) {
+      } else if (err?.response?.status === 403) {
         setError("You don't have permission to access the tenant dashboard.");
       } else {
-        const message =
+        setError(
           err?.response?.data?.message ||
-          err?.response?.data?.error ||
-          err?.message ||
-          "Unable to load your dashboard.";
-
-        setError(message);
+            err?.response?.data?.error ||
+            err?.message ||
+            "Unable to load your dashboard."
+        );
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  /*
-   * =========================================================
-   * FORMATTING HELPERS
-   * =========================================================
-   */
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   const formatCurrency = (amount) => {
     if (amount === null || amount === undefined || amount === "") {
@@ -91,9 +150,7 @@ const TenantDashboard = () => {
 
     const numericAmount = Number(amount);
 
-    if (!Number.isFinite(numericAmount)) {
-      return "—";
-    }
+    if (!Number.isFinite(numericAmount)) return "—";
 
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -103,23 +160,12 @@ const TenantDashboard = () => {
   };
 
   const formatDate = (date) => {
-    if (!date) {
-      return "—";
-    }
+    if (!date) return "—";
 
-    /*
-     * Handle LocalDate values such as:
-     * 2026-09-30
-     *
-     * Creating the date using local components avoids
-     * unnecessary timezone shifting.
-     */
     if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const [year, month, day] = date.split("-").map(Number);
 
-      const localDate = new Date(year, month - 1, day);
-
-      return localDate.toLocaleDateString("en-IN", {
+      return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
         day: "2-digit",
         month: "short",
         year: "numeric",
@@ -128,9 +174,7 @@ const TenantDashboard = () => {
 
     const parsedDate = new Date(date);
 
-    if (Number.isNaN(parsedDate.getTime())) {
-      return "—";
-    }
+    if (Number.isNaN(parsedDate.getTime())) return "—";
 
     return parsedDate.toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -140,63 +184,45 @@ const TenantDashboard = () => {
   };
 
   const getDaysRemaining = (date) => {
-    if (!date) {
-      return null;
-    }
+    if (!date) return null;
 
     let endDate;
 
     if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const [year, month, day] = date.split("-").map(Number);
-
       endDate = new Date(year, month - 1, day);
     } else {
       endDate = new Date(date);
     }
 
-    if (Number.isNaN(endDate.getTime())) {
-      return null;
-    }
+    if (Number.isNaN(endDate.getTime())) return null;
 
     const today = new Date();
-
     today.setHours(0, 0, 0, 0);
     endDate.setHours(0, 0, 0, 0);
 
-    const difference = endDate.getTime() - today.getTime();
-
-    return Math.round(difference / (1000 * 60 * 60 * 24));
+    return Math.round(
+      (endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
   };
 
   const getLeaseStatus = (date) => {
     const daysRemaining = getDaysRemaining(date);
 
     if (daysRemaining === null) {
-      return {
-        label: "No active lease",
-        className: "status-neutral",
-      };
+      return { label: "No active lease", className: "status-neutral" };
     }
 
     if (daysRemaining < 0) {
-      return {
-        label: "Expired",
-        className: "status-overdue",
-      };
+      return { label: "Expired", className: "status-overdue" };
     }
 
     if (daysRemaining === 0) {
-      return {
-        label: "Expires today",
-        className: "status-overdue",
-      };
+      return { label: "Expires today", className: "status-overdue" };
     }
 
     if (daysRemaining === 1) {
-      return {
-        label: "1 day remaining",
-        className: "status-pending",
-      };
+      return { label: "1 day remaining", className: "status-pending" };
     }
 
     return {
@@ -205,106 +231,91 @@ const TenantDashboard = () => {
     };
   };
 
-  const getPaymentStatusClass = (status) => {
-    if (!status) {
-      return "status-neutral";
+  const getPaymentTypeLabel = (type) => {
+    switch (String(type || "").toUpperCase()) {
+      case "SECURITY_DEPOSIT":
+        return "Security Deposit";
+      case "RENT":
+        return "Rent";
+      default:
+        return "Payment type unavailable";
     }
+  };
 
-    switch (String(status).toUpperCase()) {
+  const getPaymentTypeClass = (type) => {
+    return String(type || "").toUpperCase() === "SECURITY_DEPOSIT"
+      ? "dashboard-payment-type security-deposit"
+      : "dashboard-payment-type rent";
+  };
+
+  const getPaymentStatusClass = (status) => {
+    switch (String(status || "").toUpperCase()) {
       case "PAID":
         return "status-paid";
-
       case "PENDING":
         return "status-pending";
-
       case "OVERDUE":
         return "status-overdue";
-
+      case "FAILED":
+        return "status-overdue";
       default:
         return "status-neutral";
     }
   };
 
   const getPaymentStatusIcon = (status) => {
-    if (!status) {
-      return <Clock size={16} />;
-    }
-
-    switch (String(status).toUpperCase()) {
+    switch (String(status || "").toUpperCase()) {
       case "PAID":
         return <CheckCircle size={16} />;
-
       case "OVERDUE":
+      case "FAILED":
         return <AlertCircle size={16} />;
-
       default:
         return <Clock size={16} />;
     }
   };
 
   const getPaymentStatusLabel = (status) => {
-    if (!status) {
-      return "No payment due";
-    }
-
-    switch (String(status).toUpperCase()) {
+    switch (String(status || "").toUpperCase()) {
       case "PAID":
         return "Paid";
-
       case "PENDING":
         return "Pending";
-
       case "OVERDUE":
         return "Overdue";
-
+      case "FAILED":
+        return "Failed";
       default:
         return "No payment due";
     }
   };
 
-  /*
-   * =========================================================
-   * LOADING STATE
-   * =========================================================
-   */
-
   if (loading) {
     return (
       <div className="tenant-dashboard">
         <div className="dashboard-skeleton-header">
-          <div className="skeleton skeleton-title"></div>
-
-          <div className="skeleton skeleton-subtitle"></div>
+          <div className="skeleton skeleton-title" />
+          <div className="skeleton skeleton-subtitle" />
         </div>
 
         <div className="dashboard-skeleton-grid">
           {[1, 2, 3, 4].map((item) => (
             <div key={item} className="dashboard-skeleton-card">
-              <div className="skeleton skeleton-icon"></div>
-
-              <div className="skeleton skeleton-line"></div>
-
-              <div className="skeleton skeleton-value"></div>
+              <div className="skeleton skeleton-icon" />
+              <div className="skeleton skeleton-line" />
+              <div className="skeleton skeleton-value" />
             </div>
           ))}
         </div>
 
         <div className="dashboard-skeleton-large">
-          <div className="skeleton skeleton-line"></div>
-
-          <div className="skeleton skeleton-content"></div>
-
-          <div className="skeleton skeleton-content"></div>
+          <div className="skeleton skeleton-line" />
+          <div className="skeleton skeleton-content" />
+          <div className="skeleton skeleton-content" />
         </div>
       </div>
     );
   }
-
-  /*
-   * =========================================================
-   * ERROR STATE
-   * =========================================================
-   */
 
   if (error) {
     return (
@@ -315,7 +326,6 @@ const TenantDashboard = () => {
           </div>
 
           <h2>Unable to load dashboard</h2>
-
           <p>{error}</p>
 
           <button
@@ -331,23 +341,13 @@ const TenantDashboard = () => {
     );
   }
 
-  /*
-   * =========================================================
-   * EMPTY API RESPONSE
-   * =========================================================
-   */
-
   if (!dashboard) {
     return (
       <div className="tenant-dashboard">
         <div className="dashboard-empty">
           <Home size={42} />
-
           <h2>No dashboard information available</h2>
-
-          <p>
-            Your property and lease information will appear here once available.
-          </p>
+          <p>Your property and lease information will appear here once available.</p>
 
           <button
             type="button"
@@ -362,40 +362,31 @@ const TenantDashboard = () => {
     );
   }
 
-  /*
-   * =========================================================
-   * DASHBOARD STATE
-   * =========================================================
-   */
-
   const hasActiveLease = Boolean(dashboard.leaseId);
-
   const hasProperty = Boolean(dashboard.propertyId);
 
   const hasNextPayment = Boolean(
     dashboard.nextPaymentStatus ||
-    dashboard.nextDueDate ||
-    dashboard.nextPaymentAmount,
+      dashboard.nextDueDate ||
+      dashboard.nextPaymentAmount !== null &&
+        dashboard.nextPaymentAmount !== undefined
   );
 
   const daysRemaining = getDaysRemaining(dashboard.leaseEndDate);
-
   const leaseStatus = getLeaseStatus(dashboard.leaseEndDate);
-
   const tenantName = dashboard.tenantName?.trim() || "Tenant";
+
+  // Use the dashboard DTO for amount/date/status and the payment
+  // record for paymentType. No nextPaymentType DTO field is assumed.
+  const nextPaymentType = nextPaymentRecord?.paymentType;
 
   return (
     <div className="tenant-dashboard">
-      {/* =================================================
-                HEADER
-            ================================================= */}
-
+      {/* Header */}
       <div className="tenant-dashboard-header">
         <div>
           <p className="dashboard-eyebrow">Tenant Dashboard</p>
-
           <h1>Welcome back, {tenantName}</h1>
-
           <p className="dashboard-subtitle">
             Here's an overview of your rental.
           </p>
@@ -408,76 +399,53 @@ const TenantDashboard = () => {
           disabled={loading}
           title="Refresh dashboard"
         >
-          <RefreshCw size={17} className={loading ? "refresh-spinning" : ""} />
+          <RefreshCw size={17} />
           Refresh
         </button>
       </div>
-
-      {/* =================================================
-                NO ACTIVE LEASE NOTICE
-            ================================================= */}
 
       {!hasActiveLease && (
         <section className="dashboard-no-lease">
           <div className="dashboard-no-lease-icon">
             <Home size={24} />
           </div>
-
           <div>
             <h2>No active lease</h2>
-
             <p>
-              Your property, lease and payment information will appear here once
-              an active lease is available.
+              Your property, lease and payment information will appear here
+              once an active lease is available.
             </p>
           </div>
         </section>
       )}
 
-      {/* =================================================
-                SUMMARY CARDS
-            ================================================= */}
-
+      {/* Summary cards */}
       <div className="tenant-summary-grid">
-        {/* =====================================================
-        MONTHLY RENT
-    ===================================================== */}
-
         <div className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon rent-icon">
               <IndianRupee size={19} />
             </div>
-
             <div className="summary-heading">
               <span className="summary-label">Monthly Rent</span>
-
               <span className="summary-caption">Rental amount</span>
             </div>
           </div>
-
           <div className="summary-value">
             {hasActiveLease ? formatCurrency(dashboard.monthlyRent) : "—"}
           </div>
-
           <p className="summary-description">
             {hasActiveLease ? "Your monthly rental amount" : "No active lease"}
           </p>
         </div>
-
-        {/* =====================================================
-        NEXT PAYMENT
-    ===================================================== */}
 
         <div className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon payment-icon">
               <CreditCard size={19} />
             </div>
-
             <div className="summary-heading">
               <span className="summary-label">Next Payment</span>
-
               <span className="summary-caption">Upcoming payment</span>
             </div>
           </div>
@@ -492,6 +460,12 @@ const TenantDashboard = () => {
               : "No payment due"}
           </div>
 
+          {hasNextPayment && (
+            <span className={getPaymentTypeClass(nextPaymentType)}>
+              {getPaymentTypeLabel(nextPaymentType)}
+            </span>
+          )}
+
           <p className="summary-description">
             {dashboard.nextDueDate
               ? `Due ${formatDate(dashboard.nextDueDate)}`
@@ -499,19 +473,13 @@ const TenantDashboard = () => {
           </p>
         </div>
 
-        {/* =====================================================
-        PAYMENT STATUS
-    ===================================================== */}
-
         <div className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon status-icon">
               {getPaymentStatusIcon(dashboard.nextPaymentStatus)}
             </div>
-
             <div className="summary-heading">
               <span className="summary-label">Payment Status</span>
-
               <span className="summary-caption">Current status</span>
             </div>
           </div>
@@ -519,11 +487,10 @@ const TenantDashboard = () => {
           <div className="summary-status-container">
             <span
               className={`payment-status ${getPaymentStatusClass(
-                dashboard.nextPaymentStatus,
+                dashboard.nextPaymentStatus
               )}`}
             >
               {getPaymentStatusIcon(dashboard.nextPaymentStatus)}
-
               <span>{getPaymentStatusLabel(dashboard.nextPaymentStatus)}</span>
             </span>
           </div>
@@ -533,19 +500,13 @@ const TenantDashboard = () => {
           </p>
         </div>
 
-        {/* =====================================================
-        LEASE
-    ===================================================== */}
-
         <div className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon lease-icon">
               <FileText size={19} />
             </div>
-
             <div className="summary-heading">
               <span className="summary-label">Lease</span>
-
               <span className="summary-caption">Lease validity</span>
             </div>
           </div>
@@ -574,23 +535,14 @@ const TenantDashboard = () => {
         </div>
       </div>
 
-      {/* =================================================
-                MAIN CONTENT
-            ================================================= */}
-
+      {/* Property and lease */}
       <div className="tenant-dashboard-content">
-        {/* =================================================
-                    PROPERTY CARD
-                ================================================= */}
-
         <section className="dashboard-panel">
           <div className="panel-header">
             <div>
               <p className="panel-eyebrow">PROPERTY</p>
-
               <h2>My Property</h2>
             </div>
-
             <Home size={21} />
           </div>
 
@@ -600,10 +552,8 @@ const TenantDashboard = () => {
                 <div className="property-icon">
                   <Home size={26} />
                 </div>
-
                 <div className="property-info">
                   <h3>{dashboard.propertyName || "Property"}</h3>
-
                   <p>Property ID: #{dashboard.propertyId}</p>
                 </div>
               </div>
@@ -620,9 +570,7 @@ const TenantDashboard = () => {
           ) : (
             <div className="panel-empty">
               <Home size={28} />
-
               <h3>No property assigned</h3>
-
               <p>
                 Your property details will appear here when an active lease is
                 assigned to you.
@@ -631,18 +579,12 @@ const TenantDashboard = () => {
           )}
         </section>
 
-        {/* =================================================
-                    LEASE CARD
-                ================================================= */}
-
         <section className="dashboard-panel">
           <div className="panel-header">
             <div>
               <p className="panel-eyebrow">LEASE</p>
-
               <h2>My Lease</h2>
             </div>
-
             <FileText size={21} />
           </div>
 
@@ -654,7 +596,6 @@ const TenantDashboard = () => {
                     <CalendarDays size={15} />
                     Start Date
                   </span>
-
                   <strong>{formatDate(dashboard.leaseStartDate)}</strong>
                 </div>
 
@@ -663,7 +604,6 @@ const TenantDashboard = () => {
                     <CalendarDays size={15} />
                     End Date
                   </span>
-
                   <strong>{formatDate(dashboard.leaseEndDate)}</strong>
                 </div>
 
@@ -672,14 +612,12 @@ const TenantDashboard = () => {
                     <IndianRupee size={15} />
                     Monthly Rent
                   </span>
-
                   <strong>{formatCurrency(dashboard.monthlyRent)}</strong>
                 </div>
               </div>
 
               <div className="lease-status-row">
                 <span>Lease Status</span>
-
                 <span className={`payment-status ${leaseStatus.className}`}>
                   {leaseStatus.label}
                 </span>
@@ -697,9 +635,7 @@ const TenantDashboard = () => {
           ) : (
             <div className="panel-empty">
               <FileText size={28} />
-
               <h3>No active lease</h3>
-
               <p>
                 Your lease details will appear here once an active lease is
                 assigned to you.
@@ -709,10 +645,7 @@ const TenantDashboard = () => {
         </section>
       </div>
 
-      {/* =================================================
-                NEXT PAYMENT
-            ================================================= */}
-
+      {/* Next payment */}
       <section className="payment-overview-panel">
         <div className="payment-overview-left">
           <div className="payment-overview-icon">
@@ -728,6 +661,12 @@ const TenantDashboard = () => {
                 : "No payment due"}
             </h2>
 
+            {hasNextPayment && (
+              <span className={getPaymentTypeClass(nextPaymentType)}>
+                {getPaymentTypeLabel(nextPaymentType)}
+              </span>
+            )}
+
             {dashboard.nextDueDate && (
               <p>
                 Due on <strong>{formatDate(dashboard.nextDueDate)}</strong>
@@ -740,11 +679,10 @@ const TenantDashboard = () => {
           {hasNextPayment ? (
             <span
               className={`payment-status ${getPaymentStatusClass(
-                dashboard.nextPaymentStatus,
+                dashboard.nextPaymentStatus
               )}`}
             >
               {getPaymentStatusIcon(dashboard.nextPaymentStatus)}
-
               {getPaymentStatusLabel(dashboard.nextPaymentStatus)}
             </span>
           ) : (
@@ -765,22 +703,16 @@ const TenantDashboard = () => {
         </div>
       </section>
 
-      {/* =================================================
-                QUICK ACTIONS
-            ================================================= */}
-
+      {/* Quick actions */}
       <section className="quick-actions-section">
         <div className="section-heading">
           <div>
             <p className="panel-eyebrow">QUICK ACTIONS</p>
-
             <h2>What would you like to do?</h2>
           </div>
         </div>
 
         <div className="quick-actions-grid">
-          {/* PROPERTY */}
-
           <button
             type="button"
             className="quick-action"
@@ -789,17 +721,12 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <Home size={21} />
             </div>
-
             <div>
               <strong>View Property</strong>
-
               <span>See your property details</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
-
-          {/* LEASE */}
 
           <button
             type="button"
@@ -809,17 +736,12 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <FileText size={21} />
             </div>
-
             <div>
               <strong>View Lease</strong>
-
               <span>Check your lease details</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
-
-          {/* PAYMENTS */}
 
           <button
             type="button"
@@ -829,17 +751,12 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <CreditCard size={21} />
             </div>
-
             <div>
               <strong>My Payments</strong>
-
               <span>View payment history</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
-
-          {/* REPORT ISSUE */}
 
           <button
             type="button"
@@ -849,17 +766,12 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <Wrench size={21} />
             </div>
-
             <div>
               <strong>Report Issue</strong>
-
               <span>Create maintenance request</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
-
-          {/* MAINTENANCE */}
 
           <button
             type="button"
@@ -869,17 +781,12 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <Wrench size={21} />
             </div>
-
             <div>
               <strong>My Requests</strong>
-
               <span>Track maintenance requests</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
-
-          {/* NOTIFICATIONS */}
 
           <button
             type="button"
@@ -889,13 +796,10 @@ const TenantDashboard = () => {
             <div className="quick-action-icon">
               <Bell size={21} />
             </div>
-
             <div>
               <strong>Notifications</strong>
-
               <span>View important updates</span>
             </div>
-
             <ArrowRight size={17} />
           </button>
         </div>

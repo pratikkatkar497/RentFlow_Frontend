@@ -15,9 +15,13 @@ export const createTenant = async (tenantData) => {
     return response.data;
 };
 
-export const updateTenant = async (id, tenantData) => {
-    const response = await api.put(`/tenants/${id}`, tenantData);
-    return response.data;
+export const updateTenant = async (tenantId, tenantData) => {
+    const response = await api.put(
+        `/tenants/${tenantId}`,
+        tenantData
+    );
+
+    return response?.data?.data ?? response?.data ?? response;
 };
 
 export const deactivateTenant = async (id) => {

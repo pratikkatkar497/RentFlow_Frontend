@@ -1,260 +1,168 @@
-
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import "./Sidebar.css";
 
 const Sidebar = () => {
-    const { user, logout } = useAuth();
+  const { user, logout } = useAuth();
 
-    const ownerMenu = [
-        {
-            label: "Dashboard",
-            path: "/owner/dashboard",
-        },
-        {
-            label: "Properties",
-            path: "/properties",
-        },
-        {
-            label: "Tenants",
-            path: "/tenants",
-        },
-        {
-            label: "Leases",
-            path: "/leases",
-        },
-        {
-            label: "Payments",
-            path: "/payments",
-        },
-        {
-            label: "Maintenance",
-            path: "/maintenance",
-        },
-        {
-            label: "Notifications",
-            path: "/notifications",
-        },
-        {
-            label: "Organization",
-            path: "/organization",
-        },
-        {
-            label: "Subscription",
-            path: "/subscription",
-        },
-        {
-            label: "Settings",
-            path: "/settings/profile",
-        },
-    ];
+  const ownerMenu = [
+    { label: "Dashboard", path: "/owner/dashboard" },
+    { label: "Reports", path: "/owner/reports" },
+    { label: "Properties", path: "/properties" },
+    { label: "Tenants", path: "/tenants" },
+    { label: "Leases", path: "/leases" },
+    { label: "Payments", path: "/payments" },
+    { label: "Maintenance", path: "/maintenance" },
+    { label: "Notifications", path: "/notifications" },
+    { label: "Organization", path: "/organization" },
+    { label: "Subscription", path: "/subscription" },
+    { label: "Settings", path: "/settings/profile" },
+  ];
 
-    const managerMenu = [
-        {
-            label: "Dashboard",
-            path: "/owner/dashboard",
-        },
-        {
-            label: "Properties",
-            path: "/properties",
-        },
-        {
-            label: "Tenants",
-            path: "/tenants",
-        },
-        {
-            label: "Leases",
-            path: "/leases",
-        },
-        {
-            label: "Payments",
-            path: "/payments",
-        },
-        {
-            label: "Maintenance",
-            path: "/maintenance",
-        },
-        {
-            label: "Notifications",
-            path: "/notifications",
-        },
-        {
-            label: "Settings",
-            path: "/settings/profile",
-        },
-    ];
+  const managerMenu = [
+    { label: "Dashboard", path: "/owner/dashboard" },
+    { label: "Properties", path: "/properties" },
+    { label: "Tenants", path: "/tenants" },
+    { label: "Leases", path: "/leases" },
+    { label: "Payments", path: "/payments" },
+    { label: "Maintenance", path: "/maintenance" },
+    { label: "Notifications", path: "/notifications" },
+    { label: "Settings", path: "/settings/profile" },
+  ];
 
-    const tenantMenu = [
-        {
-            label: "Dashboard",
-            path: "/tenant/dashboard",
-        },
-        {
-            label: "My Property",
-            path: "/tenant/property",
-        },
-        {
-            label: "My Lease",
-            path: "/tenant/lease",
-        },
-        {
-            label: "My Payments",
-            path: "/tenant/payments",
-        },
-        {
-            label: "My Requests",
-            path: "/tenant/maintenance",
-        },
-        {
-            label: "Notifications",
-            path: "/tenant/notifications",
-        },
-        {
-            label: "Settings",
-            path: "/settings/tenant/profile",
-        },
-    ];
+  const tenantMenu = [
+    { label: "Dashboard", path: "/tenant/dashboard" },
+    { label: "My Property", path: "/tenant/property" },
+    { label: "My Lease", path: "/tenant/lease" },
+    { label: "My Payments", path: "/tenant/payments" },
+    { label: "My Requests", path: "/tenant/maintenance" },
+    { label: "Notifications", path: "/tenant/notifications" },
+    { label: "Settings", path: "/settings/tenant/profile" },
+  ];
 
-   const superAdminMenu = [
+  const superAdminMenu = [
+    { label: "Dashboard", path: "/admin/dashboard" },
+    { label: "Reports", path: "/admin/reports" },
+    { label: "Admin Management", path: "/admin/admins" },
+    { label: "Organizations", path: "/admin/organizations" },
     {
-        label: "Dashboard",
-        path: "/admin/dashboard",
+      label: "Property Access Requests",
+      path: "/admin/property-access-requests",
+    },
+    { label: "Owners", path: "/admin/owners" },
+    { label: "Users", path: "/admin/users" },
+    { label: "Create Plans", path: "/admin/subscription-plans/new" },
+    { label: "Subscription Plans", path: "/admin/subscription-plans" },
+    { label: "Notifications", path: "/admin/notifications" },
+    { label: "Settings", path: "/admin/settings" },
+    {
+      label: "Audit Logs",
+      path: "/admin/audit-logs",
     },
     {
-        label: "Organizations",
-        path: "/admin/organizations",
-    },
-    {
-        label: "Owners",
-        path: "/admin/owners",
-    },
-    {
-        label: "Users",
-        path: "/admin/users",
-    },
-    {
-        label: "Notifications",
-        path: "/admin/notifications",
-    },
-    {
-        label: "Settings",
-        path: "/settings/profile",
-    },
-];
+    label: "Subscription Purchases",
+    path: "/admin/subscription-purchases",
+},
+  ];
 
-    const getMenuItems = () => {
-        switch (user?.role) {
-            case "SUPER_ADMIN":
-                return superAdminMenu;
+  const adminMenu = [
+    { label: "Dashboard", path: "/admin/dashboard" },
+    { label: "Reports", path: "/admin/reports" },
+  ];
 
-            case "TENANT":
-                return tenantMenu;
+  const getMenuItems = () => {
+    switch (user?.role) {
+      case "SUPER_ADMIN":
+        return superAdminMenu;
 
-            case "MANAGER":
-                return managerMenu;
+      case "ADMIN":
+        return adminMenu;
 
-            case "OWNER":
-            default:
-                return ownerMenu;
-        }
-    };
+      case "TENANT":
+        return tenantMenu;
 
-    const menuItems = getMenuItems();
+      case "MANAGER":
+        return managerMenu;
 
-    const getRoleLabel = () => {
-        switch (user?.role) {
-            case "SUPER_ADMIN":
-                return "Platform Admin";
+      case "OWNER":
+      default:
+        return ownerMenu;
+    }
+  };
 
-            case "OWNER":
-                return "Property Owner";
+  const menuItems = getMenuItems();
 
-            case "MANAGER":
-                return "Property Manager";
+  const getRoleLabel = () => {
+    switch (user?.role) {
+      case "SUPER_ADMIN":
+        return "Super Admin";
 
-            case "TENANT":
-                return "Tenant";
+      case "ADMIN":
+        return "Admin";
 
-            default:
-                return "RentFlow";
-        }
-    };
+      case "OWNER":
+        return "Property Owner";
 
-    return (
-        <aside className="sidebar">
+      case "MANAGER":
+        return "Property Manager";
 
-            {/* Logo */}
-            <div className="sidebar-logo">
-                <div className="logo-mark">
-                    R
-                </div>
+      case "TENANT":
+        return "Tenant";
 
-                <div className="sidebar-brand">
-                    <span className="sidebar-brand-name">
-                        RentFlow
-                    </span>
+      default:
+        return "User";
+    }
+  };
 
-                    <span className="sidebar-brand-role">
-                        {getRoleLabel()}
-                    </span>
-                </div>
-            </div>
+  return (
+    <aside className="sidebar">
+      {/* Logo */}
+      <div className="sidebar-logo">
+        <div className="logo-mark">R</div>
 
-            {/* Navigation */}
-            <nav className="sidebar-nav">
-                {menuItems.map((item) => (
-                    <NavLink
-                        key={item.path}
-                        to={item.path}
-                        end={item.path === "/admin/dashboard"}
-                        className={({ isActive }) =>
-                            isActive
-                                ? "sidebar-link active"
-                                : "sidebar-link"
-                        }
-                    >
-                        <span>
-                            {item.label}
-                        </span>
-                    </NavLink>
-                ))}
-            </nav>
+        <div className="sidebar-brand">
+          <span className="sidebar-brand-name">RentFlow</span>
 
-            {/* Bottom */}
-            <div className="sidebar-bottom">
+          <span className="sidebar-brand-role">{getRoleLabel()}</span>
+        </div>
+      </div>
 
-                <div className="sidebar-user">
-                    <div className="sidebar-user-avatar">
-                        {user?.email
-                            ? user.email
-                                .charAt(0)
-                                .toUpperCase()
-                            : "U"}
-                    </div>
+      {/* Navigation */}
+      <nav className="sidebar-nav">
+        {menuItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === "/admin/dashboard"}
+            className={({ isActive }) =>
+              isActive ? "sidebar-link active" : "sidebar-link"
+            }
+          >
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
 
-                    <div className="sidebar-user-info">
-                        <span className="sidebar-user-role">
-                            {getRoleLabel()}
-                        </span>
+      {/* Bottom */}
+      <div className="sidebar-bottom">
+        <div className="sidebar-user">
+          <div className="sidebar-user-avatar">
+            {user?.email ? user.email.charAt(0).toUpperCase() : "U"}
+          </div>
 
-                        <span className="sidebar-user-email">
-                            {user?.email || "User"}
-                        </span>
-                    </div>
-                </div>
+          <div className="sidebar-user-info">
+            <span className="sidebar-user-role">{getRoleLabel()}</span>
 
-                <button
-                    type="button"
-                    className="sidebar-logout"
-                    onClick={logout}
-                >
-                    Logout
-                </button>
+            <span className="sidebar-user-email">{user?.email || "User"}</span>
+          </div>
+        </div>
 
-            </div>
-        </aside>
-    );
+        <button type="button" className="sidebar-logout" onClick={logout}>
+          Logout
+        </button>
+      </div>
+    </aside>
+  );
 };
 
 export default Sidebar;
-

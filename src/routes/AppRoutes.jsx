@@ -5,6 +5,10 @@ import AppShell from "../components/layout/AppShell";
 import OwnerDashboard from "../pages/owner/dashboard/OwnerDashboard";
 import Properties from "../pages/owner/properties/Properties";
 import EditProperty from "../pages/owner/properties/EditProperty";
+import Units from "../pages/owner/properties/Units";
+import CreateUnit from "../pages/owner/properties/CreateUnit";
+import UnitDetails from "../pages/owner/properties/UnitDetails";
+import EditUnit from "../pages/owner/properties/EditUnit";
 import PropertyDetails from "../pages/owner/properties/PropertyDetails";
 import Leases from "../pages/owner/leases/Leases";
 import CreateLease from "../pages/owner/leases/CreateLease";
@@ -25,6 +29,7 @@ import CreateMaintenance from "../pages/tenant/maintenance/CreateMaintenance";
 import TenantMaintenance from "../pages/tenant/maintenance/Maintenance";
 import Notifications from "../pages/notifications/Notifications";
 import TenantNotifications from "../pages/tenant/notifications/Notifications";
+import Subscription from "../pages/owner/subscription/Subscription";
 import TenantMaintenanceDetails from "../pages/tenant/maintenance/MaintenanceDetails";
 import TenantDashboard from "../pages/tenant/dashboard/TenantDashboard";
 import MyProperty from "../pages/tenant/property/MyProperty";
@@ -36,23 +41,29 @@ import EditProfile from "../pages/profile/EditProfile";
 import ChangePassword from "../pages/profile/ChangePassword";
 import AdminDashboard from "../pages/admin/AdminDashboard";
 import Organizations from "../pages/admin/organizations/Organizations";
-import CreateOrganization
-    from "../pages/admin/organizations/CreateOrganization";
-    import OrganizationDetails
-    from "../pages/admin/organizations/OrganizationDetails";
-    import EditOrganization
-    from "../pages/admin/organizations/EditOrganization";
-    import AdminUsers
-    from "../pages/admin/users/Users";
-    import CreateOwner
-    from "../pages/admin/users/CreateOwner";
-    import AdminUserDetails
-    from "../pages/admin/users/UserDetails";
-    import Owners from "../pages/admin/owners/Owners";
-    import EditOwner from "../pages/admin/owners/EditOwner";
+import CreateOrganization from "../pages/admin/organizations/CreateOrganization";
+import OrganizationDetails from "../pages/admin/organizations/OrganizationDetails";
+import EditOrganization from "../pages/admin/organizations/EditOrganization";
+import AdminUsers from "../pages/admin/users/Users";
+import CreateOwner from "../pages/admin/users/CreateOwner";
+import AdminUserDetails from "../pages/admin/users/UserDetails";
+import Owners from "../pages/admin/owners/Owners";
+import EditOwner from "../pages/admin/owners/EditOwner";
 import OwnerDetails from "../pages/admin/owners/OwnerDetails";
-
+import CreateProperty from "../pages/owner/properties/CreateProperty";
+import Organization from "../pages/owner/organization/Organization";
 import Login from "../pages/auth/Login";
+import Register from "../pages/auth/Register";
+import CreateSubscriptionPlan from "../pages/admin/subscription-plans/CreateSubscriptionPlan";
+import SubscriptionPlans from "../pages/admin/subscription-plans/SubscriptionPlans";
+import AdminNotifications from "../pages/admin/notifications/AdminNotifications";
+import AdminSettings from "../pages/admin/settings/AdminSettings";
+import AdminAuditLogs from "../pages/admin/audit-logs/AdminAuditLogs";
+import Reports from "../pages/admin/reports/Reports";
+import AdminManagement from "../pages/admin/admins/AdminManagement";
+import PropertyAccessRequests from "../pages/admin/PropertyAccessRequests";
+import OwnerReports from "../pages/owner/reports/OwnerReports";
+import SubscriptionPurchases from "../pages/admin/subscription-purchases/SubscriptionPurchases";
 
 const AppRoutes = () => {
   return (
@@ -61,9 +72,9 @@ const AppRoutes = () => {
 
       <Route path="/login" element={<Login />} />
 
-      <Route path="/register" element={<h1>Register Page</h1>} />
+      <Route path="/register" element={<Register />} />
 
-      {/* ================= PROTECTED ROUTES ================= */}
+      {/* ================= OWNER / MANAGER ROUTES ================= */}
 
       <Route
         element={
@@ -72,15 +83,30 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       >
-        {/* Owner / Manager Dashboard */}
-
         <Route path="/owner/dashboard" element={<OwnerDashboard />} />
 
-        {/* Future routes */}
+        <Route
+          path="/properties/new"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER", "MANAGER"]}>
+              <CreateProperty />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/reports"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER"]}>
+              <OwnerReports />
+            </ProtectedRoute>
+          }
+        />
 
+        <Route path="/organization" element={<Organization />} />
         <Route path="/properties" element={<Properties />} />
         <Route path="/properties/:id" element={<PropertyDetails />} />
         <Route path="/properties/:id/edit" element={<EditProperty />} />
+
         <Route
           path="/tenants"
           element={
@@ -89,6 +115,43 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/properties/:id/units"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER", "MANAGER"]}>
+              <Units />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/properties/:id/units/new"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER", "MANAGER"]}>
+              <CreateUnit />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/units/:unitId"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER", "MANAGER"]}>
+              <UnitDetails />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/units/:unitId/edit"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER", "MANAGER"]}>
+              <EditUnit />
+            </ProtectedRoute>
+          }
+        />
+
         <Route
           path="/tenants/:id"
           element={
@@ -106,6 +169,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/tenants/:id/edit"
           element={
@@ -114,6 +178,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/leases"
           element={
@@ -122,6 +187,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/leases/new"
           element={
@@ -130,6 +196,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/leases/:id"
           element={
@@ -138,6 +205,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/leases/:id/edit"
           element={
@@ -155,6 +223,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/payments/:id"
           element={
@@ -172,6 +241,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/payments/:id/edit"
           element={
@@ -189,6 +259,7 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/maintenance/:id"
           element={
@@ -209,21 +280,23 @@ const AppRoutes = () => {
 
         <Route path="/notifications" element={<Notifications />} />
 
-        <Route path="/organization" element={<h1>Organization</h1>} />
+        <Route
+          path="/subscription"
+          element={
+            <ProtectedRoute allowedRoles={["OWNER"]}>
+              <Subscription />
+            </ProtectedRoute>
+          }
+        />
 
-        <Route path="/subscription" element={<h1>Subscription</h1>} />
+        <Route path="/settings/profile" element={<Profile />} />
 
-       <Route path="/settings/profile" element={<Profile />} />
+        <Route path="/settings/profile/edit" element={<EditProfile />} />
 
-<Route
-    path="/settings/profile/edit"
-    element={<EditProfile />}
-/>
-
-<Route
-    path="/settings/profile/change-password"
-    element={<ChangePassword />}
-/>
+        <Route
+          path="/settings/profile/change-password"
+          element={<ChangePassword />}
+        />
 
         <Route path="/settings/security" element={<h1>Security Settings</h1>} />
       </Route>
@@ -257,20 +330,32 @@ const AppRoutes = () => {
         />
 
         <Route path="/tenant/notifications" element={<TenantNotifications />} />
-       <Route path="/settings/tenant/profile" element={<Profile />} />
 
-<Route
-    path="/settings/tenant/profile/edit"
-    element={<EditProfile />}
-/>
+        <Route path="/settings/tenant/profile" element={<Profile />} />
 
-<Route
-    path="/settings/tenant/profile/change-password"
-    element={<ChangePassword />}
-/>
+        <Route path="/settings/tenant/profile/edit" element={<EditProfile />} />
+
+        <Route
+          path="/settings/tenant/profile/change-password"
+          element={<ChangePassword />}
+        />
       </Route>
 
-      {/* ================= ADMIN ================= */}
+      {/* ================= ADMIN DASHBOARD ROUTES ================= */}
+
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={["SUPER_ADMIN", "ADMIN"]}>
+            <AppShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+
+        <Route path="/admin/reports" element={<Reports />} />
+      </Route>
+
+      {/* ================= SUPER ADMIN ONLY ROUTES ================= */}
 
       <Route
         element={
@@ -279,64 +364,54 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       >
+                <Route
+    path="/admin/subscription-purchases"
+    element={<SubscriptionPurchases />}
+/>
         <Route
-        path="/admin/dashboard"
-        element={<AdminDashboard />}
-    />
+  path="/admin/property-access-requests"
+  element={<PropertyAccessRequests />}
+/>
+        <Route path="/admin/admins" element={<AdminManagement />} />
+        <Route path="/admin/organizations" element={<Organizations />} />
 
         <Route
-    path="/admin/organizations"
-    element={<Organizations />}
-/>
+          path="/admin/organizations/new"
+          element={<CreateOrganization />}
+        />
 
-<Route
-    path="/admin/organizations/new"
-    element={<CreateOrganization />}
-/>
-<Route
-    path="/admin/organizations/:id"
-    element={<OrganizationDetails />}
-/>
-<Route
-    path="/admin/organizations/:id/edit"
-    element={<EditOrganization />}
-/>
+        <Route
+          path="/admin/organizations/:id"
+          element={<OrganizationDetails />}
+        />
 
-<Route
-    path="/admin/users"
-    element={<AdminUsers />}
-/>
+        <Route
+          path="/admin/organizations/:id/edit"
+          element={<EditOrganization />}
+        />
 
-<Route
-    path="/admin/users/new"
-    element={<CreateOwner />}
-/>
+        <Route path="/admin/users" element={<AdminUsers />} />
+        <Route path="/admin/users/new" element={<CreateOwner />} />
+        <Route path="/admin/users/:id" element={<AdminUserDetails />} />
 
-<Route
-    path="/admin/users/:id"
-    element={<AdminUserDetails />}
-/>
+        <Route path="/admin/owners" element={<Owners />} />
+        <Route path="/admin/owners/new" element={<CreateOwner />} />
+        <Route path="/admin/owners/:id" element={<OwnerDetails />} />
+        <Route path="/admin/owners/:id/edit" element={<EditOwner />} />
 
-<Route
-    path="/admin/owners"
-    element={<Owners />}
-/>
+        <Route
+          path="/admin/subscription-plans/new"
+          element={<CreateSubscriptionPlan />}
+        />
 
-<Route
-    path="/admin/owners/new"
-    element={<CreateOwner />}
-/>
+        <Route
+          path="/admin/subscription-plans"
+          element={<SubscriptionPlans />}
+        />
 
-<Route
-    path="/admin/owners/:id"
-    element={<OwnerDetails />}
-/>
-
-<Route
-    path="/admin/owners/:id/edit"
-    element={<EditOwner />}
-/>
-
+        <Route path="/admin/notifications" element={<AdminNotifications />} />
+        <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
+        <Route path="/admin/settings" element={<AdminSettings />} />
       </Route>
 
       {/* ================= UNAUTHORIZED ================= */}

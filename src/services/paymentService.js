@@ -1,23 +1,17 @@
+
 import api from "./api";
 
-export const getPayments = async (
-    page = 0,
-    size = 10,
-    status = ""
-) => {
+export const getPayments = async (page = 0, size = 10, status = "") => {
     const params = new URLSearchParams({
-        page,
-        size,
+        page: String(page),
+        size: String(size),
         sortBy: "id",
         direction: "desc",
     });
 
-    if (status) {
-        params.append("status", status);
-    }
+    if (status) params.append("status", status);
 
     const response = await api.get(`/payments?${params.toString()}`);
-
     return response.data;
 };
 
@@ -36,9 +30,8 @@ export const updatePayment = async (id, paymentData) => {
     return response.data;
 };
 
-export const markPaymentAsPaid = async (id) => {
-    // IMPORTANT: backend endpoint is /pay
-    const response = await api.patch(`/payments/${id}/pay`);
+export const markPaymentAsPaid = async (id, paymentData) => {
+    const response = await api.patch(`/payments/${id}/pay`, paymentData);
     return response.data;
 };
 
@@ -52,3 +45,28 @@ export const getMyPaymentById = async (id) => {
     return response.data;
 };
 
+// Create a Razorpay order for rent or security deposit.
+export const createRentRazorpayOrder = async (paymentId) => {
+    const response = await api.post(
+        `/payments/my/${paymentId}/razorpay/order`
+    );
+    return response.data;
+};
+
+// The backend verifies the Razorpay signature and transaction.
+export const verifyRentRazorpayPayment = async (verificationData) => {
+    const response = await api.post(
+        "/payments/my/razorpay/verify",
+        verificationData
+    );
+    return response.data;
+};
+
+// Generate a pending security-deposit payment record as an owner.
+export const generateSecurityDepositPayment = async (paymentData) => {
+    const response = await api.post(
+        "/payments/security-deposit/generate",
+        paymentData
+    );
+    return response.data;
+};

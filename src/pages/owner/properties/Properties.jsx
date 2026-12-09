@@ -1,144 +1,358 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import PropertyCard from "../../../components/property/PropertyCard";
+
+import {
+    useCallback,
+    useEffect,
+    useState,
+} from "react";
+
+import {
+    useNavigate,
+} from "react-router-dom";
+
+import {
+    Building2,
+    Plus,
+    Search,
+    X,
+    ChevronLeft,
+    ChevronRight,
+    AlertCircle,
+} from "lucide-react";
+
+import PropertyCard
+    from "../../../components/property/PropertyCard";
+
 import {
     getProperties,
-    filterProperties
+    filterProperties,
 } from "../../../services/propertyService";
+
 import "./Properties.css";
 
+
+const INITIAL_FILTERS = {
+    search: "",
+    city: "",
+    state: "",
+    propertyType: "",
+    status: "",
+};
+
+
 const Properties = () => {
+
     const navigate = useNavigate();
 
-    const [properties, setProperties] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    const [properties, setProperties] =
+        useState([]);
 
-    const [page, setPage] = useState(0);
-    const [totalPages, setTotalPages] = useState(0);
+    const [loading, setLoading] =
+        useState(true);
 
-    const [filters, setFilters] = useState({
-        search: "",
-        city: "",
-        state: "",
-        propertyType: "",
-        status: "",
-        minRent: "",
-        maxRent: ""
-    });
+    const [error, setError] =
+        useState("");
 
-    const hasFilters = Object.values(filters).some(
-        (value) => value !== ""
+    const [page, setPage] =
+        useState(0);
+
+    const [totalPages, setTotalPages] =
+        useState(0);
+
+    const [filters, setFilters] =
+        useState(INITIAL_FILTERS);
+
+
+    /*
+     * =========================================================
+     * CHECK WHETHER FILTERS ARE ACTIVE
+     * =========================================================
+     */
+
+    const hasFilters =
+        Object.values(filters).some(
+            (value) =>
+                value.trim() !== ""
+        );
+
+
+    /*
+     * =========================================================
+     * LOAD PROPERTIES
+     * =========================================================
+     */
+
+    const loadProperties = useCallback(
+        async (
+            currentPage = 0,
+            currentFilters = filters
+        ) => {
+
+            try {
+
+                setLoading(true);
+                setError("");
+
+                const filtersApplied =
+                    Object.values(
+                        currentFilters
+                    ).some(
+                        (value) =>
+                            value.trim() !== ""
+                    );
+
+                const pageData =
+                    filtersApplied
+                        ? await filterProperties({
+                              ...currentFilters,
+                              page: currentPage,
+                              size: 9,
+                          })
+                        : await getProperties({
+                              page: currentPage,
+                              size: 9,
+                          });
+
+                setProperties(
+                    pageData?.content ?? []
+                );
+
+                setTotalPages(
+                    pageData?.totalPages ?? 0
+                );
+
+            } catch (err) {
+
+                console.error(
+                    "Failed to load properties:",
+                    err
+                );
+
+                setProperties([]);
+
+                setTotalPages(0);
+
+                setError(
+                    err?.response?.data?.message ||
+                    err?.message ||
+                    "Unable to load properties."
+                );
+
+            } finally {
+
+                setLoading(false);
+            }
+        },
+        [filters]
     );
 
-    const loadProperties = async (currentPage = page) => {
-        try {
-            setLoading(true);
-            setError("");
 
-            const response = hasFilters
-                ? await filterProperties({
-                      ...filters,
-                      page: currentPage,
-                      size: 9
-                  })
-                : await getProperties({
-                      page: currentPage,
-                      size: 9
-                  });
-
-            const pageData = response?.data ?? response;
-
-            setProperties(pageData?.content ?? []);
-            setTotalPages(pageData?.totalPages ?? 0);
-        } catch (err) {
-            console.error("Failed to load properties:", err);
-
-            setError(
-                err?.response?.data?.message ||
-                "Unable to load properties. Please try again."
-            );
-
-            setProperties([]);
-        } finally {
-            setLoading(false);
-        }
-    };
+    /*
+     * =========================================================
+     * INITIAL LOAD
+     * =========================================================
+     */
 
     useEffect(() => {
-        loadProperties(page);
-    }, [page]);
 
-    const handleFilterChange = (event) => {
-        const { name, value } = event.target;
+        loadProperties(
+            page,
+            filters
+        );
 
-        setFilters((previous) => ({
-            ...previous,
-            [name]: value
-        }));
+    }, [
+        page,
+        filters,
+        loadProperties,
+    ]);
+
+
+    /*
+     * =========================================================
+     * FILTER CHANGE
+     * =========================================================
+     */
+
+    const handleFilterChange = (
+        event
+    ) => {
+
+        const {
+            name,
+            value,
+        } = event.target;
+
+        setFilters(
+            (previous) => ({
+                ...previous,
+                [name]: value,
+            })
+        );
     };
+
+
+    /*
+     * =========================================================
+     * SEARCH
+     * =========================================================
+     */
 
     const handleSearch = () => {
+
         setPage(0);
-        loadProperties(0);
+
+        loadProperties(
+            0,
+            filters
+        );
     };
+
+
+    /*
+     * =========================================================
+     * CLEAR FILTERS
+     * =========================================================
+     */
 
     const handleClearFilters = () => {
-        setFilters({
-            search: "",
-            city: "",
-            state: "",
-            propertyType: "",
-            status: "",
-            minRent: "",
-            maxRent: ""
-        });
+
+        setFilters(
+            INITIAL_FILTERS
+        );
 
         setPage(0);
+
+        loadProperties(
+            0,
+            INITIAL_FILTERS
+        );
     };
+
+
+    /*
+     * =========================================================
+     * PAGINATION
+     * =========================================================
+     */
 
     const handlePreviousPage = () => {
+
         if (page > 0) {
-            setPage((previous) => previous - 1);
+
+            setPage(
+                (previous) =>
+                    previous - 1
+            );
         }
     };
 
+
     const handleNextPage = () => {
-        if (page < totalPages - 1) {
-            setPage((previous) => previous + 1);
+
+        if (
+            page <
+            totalPages - 1
+        ) {
+
+            setPage(
+                (previous) =>
+                    previous + 1
+            );
         }
     };
+
+
+    /*
+     * =========================================================
+     * RETRY
+     * =========================================================
+     */
+
+    const handleRetry = () => {
+
+        loadProperties(
+            page,
+            filters
+        );
+    };
+
+
+    /*
+     * =========================================================
+     * RENDER
+     * =========================================================
+     */
 
     return (
         <section className="properties-page">
 
-            {/* Header */}
+            {/* =================================================
+                HEADER
+            ================================================= */}
+
             <div className="properties-header">
+
                 <div>
-                    <h1>Properties</h1>
-                    <p>Manage your rental properties</p>
+
+                    <h1>
+                        Properties
+                    </h1>
+
+                    <p>
+                        Manage your rental properties
+                    </p>
+
                 </div>
 
                 <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => navigate("/properties/new")}
+                    onClick={() =>
+                        navigate(
+                            "/properties/new"
+                        )
+                    }
                 >
-                    + Add Property
+                    <Plus size={18} />
+                    Add Property
                 </button>
+
             </div>
 
-            {/* Filters */}
+
+            {/* =================================================
+                FILTERS
+            ================================================= */}
+
             <div className="property-filters">
 
                 <div className="filter-search">
-                    <input
-                        type="text"
-                        name="search"
-                        value={filters.search}
-                        onChange={handleFilterChange}
-                        placeholder="Search properties..."
-                    />
+
+                    <div className="property-search-wrapper">
+
+                        <Search size={18} />
+
+                        <input
+                            type="text"
+                            name="search"
+                            value={filters.search}
+                            onChange={
+                                handleFilterChange
+                            }
+                            onKeyDown={
+                                (event) => {
+
+                                    if (
+                                        event.key ===
+                                        "Enter"
+                                    ) {
+                                        handleSearch();
+                                    }
+                                }
+                            }
+                            placeholder="Search properties..."
+                        />
+
+                    </div>
 
                     <button
                         type="button"
@@ -147,7 +361,9 @@ const Properties = () => {
                     >
                         Search
                     </button>
+
                 </div>
+
 
                 <div className="filter-grid">
 
@@ -155,7 +371,9 @@ const Properties = () => {
                         type="text"
                         name="city"
                         value={filters.city}
-                        onChange={handleFilterChange}
+                        onChange={
+                            handleFilterChange
+                        }
                         placeholder="City"
                     />
 
@@ -163,168 +381,310 @@ const Properties = () => {
                         type="text"
                         name="state"
                         value={filters.state}
-                        onChange={handleFilterChange}
+                        onChange={
+                            handleFilterChange
+                        }
                         placeholder="State"
                     />
 
                     <select
                         name="propertyType"
-                        value={filters.propertyType}
-                        onChange={handleFilterChange}
+                        value={
+                            filters.propertyType
+                        }
+                        onChange={
+                            handleFilterChange
+                        }
                     >
-                        <option value="">Property Type</option>
-                        <option value="APARTMENT">Apartment</option>
-<option value="FLAT">Flat</option>
-<option value="VILLA">Villa</option>
-<option value="HOUSE">House</option>
-<option value="OFFICE">Office</option>
-<option value="SHOP">Shop</option>
-<option value="WAREHOUSE">Warehouse</option>
-<option value="PG">PG</option>
+                        <option value="">
+                            Property Type
+                        </option>
+
+                        <option value="APARTMENT">
+                            Apartment
+                        </option>
+
+                        <option value="FLAT">
+                            Flat
+                        </option>
+
+                        <option value="VILLA">
+                            Villa
+                        </option>
+
+                        <option value="HOUSE">
+                            House
+                        </option>
+
+                        <option value="OFFICE">
+                            Office
+                        </option>
+
+                        <option value="SHOP">
+                            Shop
+                        </option>
+
+                        <option value="WAREHOUSE">
+                            Warehouse
+                        </option>
+
+                        <option value="PG">
+                            PG
+                        </option>
+
                     </select>
+
 
                     <select
                         name="status"
                         value={filters.status}
-                        onChange={handleFilterChange}
+                        onChange={
+                            handleFilterChange
+                        }
                     >
-                        <option value="">Status</option>
-                        <option value="AVAILABLE">Available</option>
-                        <option value="OCCUPIED">Occupied</option>
-                        <option value="MAINTENANCE">Maintenance</option>
+                        <option value="">
+                            Status
+                        </option>
+
+                        <option value="AVAILABLE">
+                            Available
+                        </option>
+
+                        <option value="OCCUPIED">
+                            Occupied
+                        </option>
+
+                        <option value="MAINTENANCE">
+                            Maintenance
+                        </option>
+
+                        <option value="INACTIVE">
+                            Inactive
+                        </option>
+
                     </select>
 
-                    <input
-                        type="number"
-                        name="minRent"
-                        value={filters.minRent}
-                        onChange={handleFilterChange}
-                        placeholder="Min rent"
-                        min="0"
-                    />
-
-                    <input
-                        type="number"
-                        name="maxRent"
-                        value={filters.maxRent}
-                        onChange={handleFilterChange}
-                        placeholder="Max rent"
-                        min="0"
-                    />
-
                 </div>
+
 
                 {hasFilters && (
                     <button
                         type="button"
                         className="clear-filters"
-                        onClick={handleClearFilters}
+                        onClick={
+                            handleClearFilters
+                        }
                     >
-                        Clear Filters
+                        <X size={15} />
+                        Clear filters
                     </button>
                 )}
 
             </div>
 
-            {/* Loading */}
-            {loading && (
-                <div className="properties-loading">
-                    <div className="property-skeleton"></div>
-                    <div className="property-skeleton"></div>
-                    <div className="property-skeleton"></div>
-                </div>
-            )}
 
-            {/* Error */}
-            {!loading && error && (
+            {/* =================================================
+                ERROR
+            ================================================= */}
+
+            {error && (
                 <div className="properties-error">
-                    <h3>Unable to load properties</h3>
-                    <p>{error}</p>
+
+                    <AlertCircle size={20} />
+
+                    <div>
+
+                        <strong>
+                            Unable to load properties
+                        </strong>
+
+                        <p>
+                            {error}
+                        </p>
+
+                    </div>
 
                     <button
                         type="button"
-                        className="btn btn-primary"
-                        onClick={() => loadProperties(page)}
+                        onClick={handleRetry}
                     >
-                        Try Again
+                        Retry
                     </button>
+
                 </div>
             )}
 
-            {/* Empty */}
-            {!loading && !error && properties.length === 0 && (
-                <div className="properties-empty">
-                    <div className="empty-icon">🏠</div>
 
-                    <h2>
-                        {hasFilters
-                            ? "No matching properties"
-                            : "No properties yet"}
-                    </h2>
+            {/* =================================================
+                LOADING
+            ================================================= */}
 
-                    <p>
-                        {hasFilters
-                            ? "Try changing your search or filters."
-                            : "Add your first property to start managing your rentals."}
-                    </p>
+            {loading && (
 
-                    {!hasFilters && (
-                        <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => navigate("/properties/new")}
-                        >
-                            Add Property
-                        </button>
-                    )}
-                </div>
-            )}
+                <div className="properties-loading">
 
-            {/* Property Cards */}
-            {!loading && !error && properties.length > 0 && (
-                <>
-                    <div className="properties-grid">
-                        {properties.map((property) => (
-                            <PropertyCard
-                                key={property.id}
-                                property={property}
+                    {Array.from({
+                        length: 6,
+                    }).map(
+                        (_, index) => (
+                            <div
+                                key={index}
+                                className="property-skeleton"
                             />
-                        ))}
+                        )
+                    )}
+
+                </div>
+            )}
+
+
+            {/* =================================================
+                EMPTY
+            ================================================= */}
+
+            {!loading &&
+                !error &&
+                properties.length === 0 && (
+
+                    <div className="properties-empty">
+
+                        <div className="empty-icon">
+                            <Building2
+                                size={30}
+                            />
+                        </div>
+
+                        <h2>
+                            {hasFilters
+                                ? "No properties found"
+                                : "No properties yet"}
+                        </h2>
+
+                        <p>
+                            {hasFilters
+                                ? "Try changing your search or filters."
+                                : "Create your first property to start managing rental units."}
+                        </p>
+
+                        {hasFilters ? (
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={
+                                    handleClearFilters
+                                }
+                            >
+                                Clear Filters
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() =>
+                                    navigate(
+                                        "/properties/new"
+                                    )
+                                }
+                            >
+                                <Plus size={18} />
+                                Add Property
+                            </button>
+                        )}
+
                     </div>
+                )}
 
-                    {/* Pagination */}
-                    {totalPages > 1 && (
-                        <div className="properties-pagination">
 
-                            <button
-                                type="button"
-                                className="pagination-btn"
-                                disabled={page === 0}
-                                onClick={handlePreviousPage}
-                            >
-                                ← Previous
-                            </button>
+            {/* =================================================
+                PROPERTY GRID
+            ================================================= */}
 
-                            <span>
-                                Page {page + 1} of {totalPages}
-                            </span>
+            {!loading &&
+                !error &&
+                properties.length > 0 && (
 
-                            <button
-                                type="button"
-                                className="pagination-btn"
-                                disabled={page >= totalPages - 1}
-                                onClick={handleNextPage}
-                            >
-                                Next →
-                            </button>
+                    <>
+
+                        <div className="properties-grid">
+
+                            {properties.map(
+                                (property) => (
+                                    <PropertyCard
+                                        key={
+                                            property.id
+                                        }
+                                        property={
+                                            property
+                                        }
+                                    />
+                                )
+                            )}
 
                         </div>
-                    )}
-                </>
-            )}
+
+
+                        {/* =================================================
+                            PAGINATION
+                        ================================================= */}
+
+                        {totalPages > 1 && (
+
+                            <div className="properties-pagination">
+
+                                <button
+                                    type="button"
+                                    className="pagination-button"
+                                    disabled={
+                                        page === 0
+                                    }
+                                    onClick={
+                                        handlePreviousPage
+                                    }
+                                >
+                                    <ChevronLeft
+                                        size={17}
+                                    />
+                                    Previous
+                                </button>
+
+                                <span>
+                                    Page{" "}
+                                    <strong>
+                                        {page + 1}
+                                    </strong>{" "}
+                                    of{" "}
+                                    <strong>
+                                        {totalPages}
+                                    </strong>
+                                </span>
+
+                                <button
+                                    type="button"
+                                    className="pagination-button"
+                                    disabled={
+                                        page >=
+                                        totalPages - 1
+                                    }
+                                    onClick={
+                                        handleNextPage
+                                    }
+                                >
+                                    Next
+                                    <ChevronRight
+                                        size={17}
+                                    />
+                                </button>
+
+                            </div>
+                        )}
+
+                    </>
+                )}
 
         </section>
     );
 };
 
+
 export default Properties;
+

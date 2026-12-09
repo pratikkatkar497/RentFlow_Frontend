@@ -4,17 +4,20 @@ import {
     getTenantById,
     updateTenant
 } from "../../../services/tenantService";
+import { getUnitsByProperty } from "../../../services/unitService";
 import api from "../../../services/api";
 import "./EditTenant.css";
 
 const EditTenant = () => {
-
     const { id } = useParams();
     const navigate = useNavigate();
 
     const [loading, setLoading] = useState(true);
+    const [loadingUnits, setLoadingUnits] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [properties, setProperties] = useState([]);
+    const [units, setUnits] = useState([]);
 
     const [formData, setFormData] = useState({
         firstName: "",
@@ -28,14 +31,15 @@ const EditTenant = () => {
         aadhaarNumber: "",
         permanentAddress: "",
         propertyId: "",
+        unitId: "",
         moveInDate: ""
     });
-
-    const [properties, setProperties] = useState([]);
 
     useEffect(() => {
         loadTenant();
         loadProperties();
+        // Load when the route's tenant ID changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
     const loadTenant = async () => {
@@ -45,6 +49,18 @@ const EditTenant = () => {
 
             const response = await getTenantById(id);
             const tenant = response?.data || response;
+
+            const propertyId =
+                tenant.propertyId ??
+                tenant.property?.id ??
+                tenant.unit?.propertyId ??
+                tenant.unit?.property?.id ??
+                "";
+
+            const unitId =
+                tenant.unitId ??
+                tenant.unit?.id ??
+                "";
 
             setFormData({
                 firstName: tenant.firstName || "",
@@ -57,13 +73,14 @@ const EditTenant = () => {
                 emergencyContact: tenant.emergencyContact || "",
                 aadhaarNumber: tenant.aadhaarNumber || "",
                 permanentAddress: tenant.permanentAddress || "",
-                propertyId: tenant.propertyId || "",
-                moveInDate: tenant.moveInDate || ""
+                propertyId: propertyId === "" ? "" : String(propertyId),
+                unitId: unitId === "" ? "" : String(unitId),
+                moveInDate: tenant.moveInDate
+                    ? String(tenant.moveInDate).slice(0, 10)
+                    : ""
             });
-
         } catch (err) {
             console.error("Failed to load tenant:", err);
-
             setError(
                 err.response?.data?.message ||
                 "Failed to load tenant."
@@ -79,7 +96,10 @@ const EditTenant = () => {
                 "/properties?page=0&size=100"
             );
 
-            const data = response?.data?.data || response?.data;
+            const data =
+                response?.data?.data ??
+                response?.data ??
+                [];
 
             let list = [];
 
@@ -87,26 +107,96 @@ const EditTenant = () => {
                 list = data;
             } else if (Array.isArray(data?.content)) {
                 list = data.content;
+            } else if (Array.isArray(data?.items)) {
+                list = data.items;
             }
 
             setProperties(list);
-
         } catch (err) {
             console.error("Failed to load properties:", err);
         }
     };
 
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadUnits = async () => {
+            if (!formData.propertyId) {
+                setUnits([]);
+                return;
+            }
+
+            try {
+                setLoadingUnits(true);
+
+                const response = await getUnitsByProperty(
+                    formData.propertyId
+                );
+
+                const data =
+                    response?.data?.data ??
+                    response?.data ??
+                    response;
+
+                const list = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data?.content)
+                        ? data.content
+                        : Array.isArray(data?.items)
+                            ? data.items
+                            : [];
+
+                if (!cancelled) {
+                    // Keep the tenant's current unit selectable even if
+                    // its status is OCCUPIED. Other units must be AVAILABLE.
+                    setUnits(
+                        list.filter((unit) => {
+                            const unitId = String(unit.id);
+                            const currentUnitId = String(formData.unitId);
+
+                            return (
+                                unitId === currentUnitId ||
+                                unit.status === "AVAILABLE"
+                            );
+                        })
+                    );
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    console.error("Failed to load units:", err);
+                    setUnits([]);
+                    setError(
+                        err.response?.data?.message ||
+                        "Failed to load units for this property."
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingUnits(false);
+                }
+            }
+        };
+
+        loadUnits();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [formData.propertyId, formData.unitId]);
+
     const handleChange = (e) => {
         const { name, value } = e.target;
 
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value,
+            ...(name === "propertyId" ? { unitId: "" } : {})
         }));
+
+        setError("");
     };
 
     const validateForm = () => {
-
         if (!formData.firstName.trim()) {
             setError("First name is required.");
             return false;
@@ -145,6 +235,16 @@ const EditTenant = () => {
             return false;
         }
 
+        if (!formData.unitId) {
+            setError("Please select a unit.");
+            return false;
+        }
+
+        if (!formData.moveInDate) {
+            setError("Move-in date is required.");
+            return false;
+        }
+
         return true;
     };
 
@@ -160,27 +260,23 @@ const EditTenant = () => {
             setError("");
 
             const payload = {
-                firstName: formData.firstName,
-                lastName: formData.lastName,
+                firstName: formData.firstName.trim(),
+                lastName: formData.lastName.trim(),
                 phone: formData.phone,
                 email: formData.email,
-                gender: formData.gender,
-                occupation: formData.occupation,
-                companyName: formData.companyName,
-                emergencyContact: formData.emergencyContact,
-                aadhaarNumber: formData.aadhaarNumber,
-                permanentAddress: formData.permanentAddress,
-                propertyId: Number(formData.propertyId),
+                gender: formData.gender || null,
+                occupation: formData.occupation || null,
+                companyName: formData.companyName || null,
+                emergencyContact: formData.emergencyContact || null,
+                aadhaarNumber: formData.aadhaarNumber || null,
+                permanentAddress: formData.permanentAddress || null,
+                unitId: Number(formData.unitId),
                 moveInDate: formData.moveInDate
             };
-
-            console.log("Tenant ID:", id);
-console.log("Update Payload:", payload);
 
             await updateTenant(id, payload);
 
             navigate(`/tenants/${id}`);
-
         } catch (err) {
             console.error("Failed to update tenant:", err);
 
@@ -188,7 +284,6 @@ console.log("Update Payload:", payload);
                 err.response?.data?.message ||
                 "Failed to update tenant."
             );
-
         } finally {
             setSubmitting(false);
         }
@@ -206,28 +301,23 @@ console.log("Update Payload:", payload);
 
     return (
         <div className="edit-tenant-page">
-
             <div className="edit-tenant-header">
-
                 <div>
                     <button
                         type="button"
                         className="edit-tenant-back"
-                        onClick={() =>
-                            navigate(`/tenants/${id}`)
-                        }
+                        onClick={() => navigate(`/tenants/${id}`)}
                     >
                         ← Back to Tenant
                     </button>
 
                     <h1>Edit Tenant</h1>
-                    <p>Update tenant information.</p>
+                    <p>Update tenant information and unit assignment.</p>
                 </div>
-
             </div>
 
             {error && (
-                <div className="edit-tenant-error">
+                <div className="edit-tenant-error" role="alert">
                     {error}
                 </div>
             )}
@@ -236,57 +326,66 @@ console.log("Update Payload:", payload);
                 className="edit-tenant-form"
                 onSubmit={handleSubmit}
             >
-
                 <div className="form-section">
-
                     <h2>Personal Information</h2>
 
                     <div className="form-grid">
-
                         <div className="form-group">
-                            <label>First Name *</label>
+                            <label htmlFor="firstName">First Name *</label>
                             <input
+                                id="firstName"
                                 type="text"
                                 name="firstName"
+                                maxLength={50}
                                 value={formData.firstName}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label>Last Name *</label>
+                            <label htmlFor="lastName">Last Name *</label>
                             <input
+                                id="lastName"
                                 type="text"
                                 name="lastName"
+                                maxLength={50}
                                 value={formData.lastName}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label>Phone *</label>
+                            <label htmlFor="phone">Phone *</label>
                             <input
+                                id="phone"
                                 type="text"
                                 name="phone"
-                                maxLength="10"
+                                inputMode="numeric"
+                                maxLength={10}
                                 value={formData.phone}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
-                        <div className="form-group">
-    <label>Email *</label>
-    <input
-        type="email"
-        name="email"
-        value={formData.email}
-        onChange={handleChange}
-        readOnly
-    />
-</div>
 
                         <div className="form-group">
-                            <label>Gender</label>
+                            <label htmlFor="email">Email *</label>
+                            <input
+                                id="email"
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                readOnly
+                                required
+                            />
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="gender">Gender</label>
                             <select
+                                id="gender"
                                 name="gender"
                                 value={formData.gender}
                                 onChange={handleChange}
@@ -297,136 +396,173 @@ console.log("Update Payload:", payload);
                                 <option value="Other">Other</option>
                             </select>
                         </div>
-
                     </div>
-
                 </div>
 
                 <div className="form-section">
-
                     <h2>Professional Information</h2>
 
                     <div className="form-grid">
-
                         <div className="form-group">
-                            <label>Occupation</label>
+                            <label htmlFor="occupation">Occupation</label>
                             <input
+                                id="occupation"
                                 type="text"
                                 name="occupation"
+                                maxLength={100}
                                 value={formData.occupation}
                                 onChange={handleChange}
                             />
                         </div>
 
                         <div className="form-group">
-                            <label>Company Name</label>
+                            <label htmlFor="companyName">Company Name</label>
                             <input
+                                id="companyName"
                                 type="text"
                                 name="companyName"
+                                maxLength={150}
                                 value={formData.companyName}
                                 onChange={handleChange}
                             />
                         </div>
-
                     </div>
-
                 </div>
 
                 <div className="form-section">
-
                     <h2>Contact & Identity</h2>
 
                     <div className="form-grid">
-
                         <div className="form-group">
-                            <label>Emergency Contact</label>
+                            <label htmlFor="emergencyContact">
+                                Emergency Contact
+                            </label>
                             <input
+                                id="emergencyContact"
                                 type="text"
                                 name="emergencyContact"
-                                maxLength="10"
+                                inputMode="numeric"
+                                maxLength={10}
                                 value={formData.emergencyContact}
                                 onChange={handleChange}
                             />
                         </div>
 
                         <div className="form-group">
-                            <label>Aadhaar Number</label>
+                            <label htmlFor="aadhaarNumber">
+                                Aadhaar Number
+                            </label>
                             <input
+                                id="aadhaarNumber"
                                 type="text"
                                 name="aadhaarNumber"
-                                maxLength="12"
+                                inputMode="numeric"
+                                maxLength={12}
                                 value={formData.aadhaarNumber}
                                 onChange={handleChange}
                             />
                         </div>
-
                     </div>
 
                     <div className="form-group">
-                        <label>Permanent Address</label>
+                        <label htmlFor="permanentAddress">
+                            Permanent Address
+                        </label>
                         <textarea
+                            id="permanentAddress"
                             name="permanentAddress"
-                            rows="3"
+                            rows={3}
+                            maxLength={500}
                             value={formData.permanentAddress}
                             onChange={handleChange}
                         />
                     </div>
-
                 </div>
 
                 <div className="form-section">
-
                     <h2>Property Information</h2>
 
                     <div className="form-grid">
-
                         <div className="form-group">
-                            <label>Property *</label>
-
+                            <label htmlFor="propertyId">Property *</label>
                             <select
+                                id="propertyId"
                                 name="propertyId"
                                 value={formData.propertyId}
                                 onChange={handleChange}
+                                required
                             >
-                                <option value="">
-                                    Select Property
-                                </option>
+                                <option value="">Select Property</option>
 
                                 {properties.map((property) => (
                                     <option
                                         key={property.id}
-                                        value={property.id}
+                                        value={String(property.id)}
                                     >
-                                        {property.propertyName}
+                                        {property.propertyName ||
+                                            property.name ||
+                                            `Property ${property.id}`}
                                     </option>
                                 ))}
-
                             </select>
                         </div>
 
                         <div className="form-group">
-                            <label>Move In Date</label>
+                            <label htmlFor="unitId">Unit *</label>
+                            <select
+                                id="unitId"
+                                name="unitId"
+                                value={formData.unitId}
+                                onChange={handleChange}
+                                disabled={
+                                    !formData.propertyId ||
+                                    loadingUnits
+                                }
+                                required
+                            >
+                                <option value="">
+                                    {loadingUnits
+                                        ? "Loading units..."
+                                        : "Select Unit"}
+                                </option>
 
+                                {units.map((unit) => (
+                                    <option
+                                        key={unit.id}
+                                        value={String(unit.id)}
+                                    >
+                                        {unit.unitNumber ||
+                                            unit.name ||
+                                            `Unit ${unit.id}`}
+                                        {unit.status &&
+                                        unit.status !== "AVAILABLE"
+                                            ? ` (${unit.status})`
+                                            : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="moveInDate">Move-in Date *</label>
                             <input
+                                id="moveInDate"
                                 type="date"
                                 name="moveInDate"
                                 value={formData.moveInDate}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
-
                     </div>
-
                 </div>
 
                 <div className="edit-tenant-actions">
-
                     <button
                         type="button"
                         className="cancel-btn"
-                        onClick={() =>
-                            navigate(`/tenants/${id}`)
-                        }
+                        onClick={() => navigate(`/tenants/${id}`)}
+                        disabled={submitting}
                     >
                         Cancel
                     </button>
@@ -434,17 +570,12 @@ console.log("Update Payload:", payload);
                     <button
                         type="submit"
                         className="save-btn"
-                        disabled={submitting}
+                        disabled={submitting || loadingUnits}
                     >
-                        {submitting
-                            ? "Saving..."
-                            : "Save Changes"}
+                        {submitting ? "Saving..." : "Save Changes"}
                     </button>
-
                 </div>
-
             </form>
-
         </div>
     );
 };

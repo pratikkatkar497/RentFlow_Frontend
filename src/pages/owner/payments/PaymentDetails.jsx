@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -30,7 +31,8 @@ const PaymentDetails = () => {
 
       console.log("Payment API response:", response);
 
-      const paymentData = response?.data?.data || response?.data || response;
+      const paymentData =
+        response?.data?.data || response?.data || response;
 
       console.log("Payment object:", paymentData);
 
@@ -39,7 +41,8 @@ const PaymentDetails = () => {
       console.error("Failed to load payment:", err);
 
       setError(
-        err.response?.data?.message || "Failed to load payment details.",
+        err.response?.data?.message ||
+          "Failed to load payment details."
       );
     } finally {
       setLoading(false);
@@ -60,11 +63,31 @@ const PaymentDetails = () => {
       console.error("Failed to mark payment as paid:", err);
 
       setError(
-        err.response?.data?.message || "Failed to mark payment as paid.",
+        err.response?.data?.message ||
+          "Failed to mark payment as paid."
       );
     } finally {
       setMarkingPaid(false);
     }
+  };
+
+  const formatPaymentType = (type) => {
+    switch (type) {
+      case "SECURITY_DEPOSIT":
+        return "Security Deposit";
+
+      case "RENT":
+        return "Rent";
+
+      default:
+        return type || "Payment";
+    }
+  };
+
+  const getPaymentTypeClass = (type) => {
+    return type === "SECURITY_DEPOSIT"
+      ? "payment-type-badge security-deposit"
+      : "payment-type-badge rent";
   };
 
   const formatDate = (date) => {
@@ -115,6 +138,9 @@ const PaymentDetails = () => {
 
       case "OVERDUE":
         return "payment-detail-status overdue";
+
+      case "FAILED":
+        return "payment-detail-status failed";
 
       default:
         return "payment-detail-status";
@@ -201,7 +227,10 @@ const PaymentDetails = () => {
             <div>
               <h1>Payment #{payment.id}</h1>
 
-              <p>Payment transaction details</p>
+              <p>
+                {formatPaymentType(payment.paymentType)} transaction
+                details
+              </p>
             </div>
 
             <span className={getStatusClass(payment.status)}>
@@ -225,7 +254,9 @@ const PaymentDetails = () => {
           <button
             type="button"
             className="payment-edit-btn"
-            onClick={() => navigate(`/payments/${payment.id}/edit`)}
+            onClick={() =>
+              navigate(`/payments/${payment.id}/edit`)
+            }
           >
             Edit Payment
           </button>
@@ -233,7 +264,9 @@ const PaymentDetails = () => {
       </div>
 
       {/* Error */}
-      {error && <div className="payment-inline-error">{error}</div>}
+      {error && (
+        <div className="payment-inline-error">{error}</div>
+      )}
 
       {/* Main Grid */}
       <div className="payment-details-grid">
@@ -251,12 +284,27 @@ const PaymentDetails = () => {
               <span>Payment Amount</span>
 
               <strong>{formatAmount(payment.amount)}</strong>
+
+              <span
+                className={getPaymentTypeClass(
+                  payment.paymentType
+                )}
+              >
+                {formatPaymentType(payment.paymentType)}
+              </span>
             </div>
 
             <div className="payment-info-grid">
               <div className="payment-info-item">
                 <span>Payment ID</span>
                 <strong>#{payment.id}</strong>
+              </div>
+
+              <div className="payment-info-item">
+                <span>Payment Type</span>
+                <strong>
+                  {formatPaymentType(payment.paymentType)}
+                </strong>
               </div>
 
               <div className="payment-info-item">
@@ -281,7 +329,9 @@ const PaymentDetails = () => {
 
               <div className="payment-info-item">
                 <span>Transaction Reference</span>
-                <strong>{payment.transactionReference || "-"}</strong>
+                <strong>
+                  {payment.transactionReference || "-"}
+                </strong>
               </div>
             </div>
           </div>
@@ -298,14 +348,18 @@ const PaymentDetails = () => {
 
           <div className="payment-person">
             <div className="payment-person-avatar">
-              {payment.tenantName?.charAt(0)?.toUpperCase() || "T"}
+              {payment.tenantName?.charAt(0)?.toUpperCase() ||
+                "T"}
             </div>
 
             <div>
               <h3>{payment.tenantName || "-"}</h3>
 
               <span>
-                Tenant ID: {payment.tenantId ? `#${payment.tenantId}` : "-"}
+                Tenant ID:{" "}
+                {payment.tenantId
+                  ? `#${payment.tenantId}`
+                  : "-"}
               </span>
             </div>
           </div>
@@ -340,7 +394,9 @@ const PaymentDetails = () => {
 
               <span>
                 Property ID:{" "}
-                {payment.propertyId ? `#${payment.propertyId}` : "-"}
+                {payment.propertyId
+                  ? `#${payment.propertyId}`
+                  : "-"}
               </span>
             </div>
           </div>
@@ -371,13 +427,17 @@ const PaymentDetails = () => {
             <div className="transaction-row">
               <span>Transaction Reference</span>
 
-              <strong>{payment.transactionReference || "Not provided"}</strong>
+              <strong>
+                {payment.transactionReference || "Not provided"}
+              </strong>
             </div>
 
             <div className="transaction-row">
               <span>Payment Method</span>
 
-              <strong>{payment.paymentMethod || "Not provided"}</strong>
+              <strong>
+                {payment.paymentMethod || "Not provided"}
+              </strong>
             </div>
 
             <div className="transaction-row">
@@ -407,18 +467,14 @@ const PaymentDetails = () => {
             <div className="payment-detail-item">
               <span>Created At</span>
               <strong>
-                {payment.createdAt
-                  ? new Date(payment.createdAt).toLocaleString("en-IN")
-                  : "-"}
+                {formatDateTime(payment.createdAt)}
               </strong>
             </div>
 
             <div className="payment-detail-item">
               <span>Updated At</span>
               <strong>
-                {payment.updatedAt
-                  ? new Date(payment.updatedAt).toLocaleString("en-IN")
-                  : "-"}
+                {formatDateTime(payment.updatedAt)}
               </strong>
             </div>
 
@@ -434,14 +490,20 @@ const PaymentDetails = () => {
       {showConfirm && (
         <div className="payment-detail-modal-overlay">
           <div className="payment-detail-confirm-modal">
-            <div className="payment-confirm-success-icon">✓</div>
+            <div className="payment-confirm-success-icon">
+              ✓
+            </div>
 
             <h2>Mark Payment as Paid?</h2>
 
             <p>
-              Are you sure you want to mark payment{" "}
-              <strong>#{payment.id}</strong> of{" "}
-              <strong>{formatAmount(payment.amount)}</strong> as paid?
+              Are you sure you want to mark this{" "}
+              <strong>
+                {formatPaymentType(payment.paymentType)}
+              </strong>{" "}
+              payment <strong>#{payment.id}</strong> of{" "}
+              <strong>{formatAmount(payment.amount)}</strong> as
+              paid?
             </p>
 
             <div className="payment-detail-modal-actions">
@@ -460,7 +522,9 @@ const PaymentDetails = () => {
                 disabled={markingPaid}
                 onClick={handleMarkAsPaid}
               >
-                {markingPaid ? "Processing..." : "Yes, Mark Paid"}
+                {markingPaid
+                  ? "Processing..."
+                  : "Yes, Mark Paid"}
               </button>
             </div>
           </div>

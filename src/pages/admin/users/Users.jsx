@@ -1,24 +1,17 @@
-import React, { useEffect, useMemo, useState } from "react";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    CheckCircle2,
-    Eye,
-    Loader2,
-    RefreshCw,
-    Search,
-    ShieldCheck,
-    UserCheck,
-    UserX,
-    Users as UsersIcon,
-    XCircle,
+    CheckCircle2, Eye, Loader2, RefreshCw, Search, ShieldCheck,
+    UserCheck, UserX, Users as UsersIcon, XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
 import {
     getAdminUsers,
     updateAdminUserStatus,
 } from "../../../services/adminUserService";
-
 import "./Users.css";
+
+const PAGE_SIZES = [10, 20, 50];
 
 const Users = () => {
     const navigate = useNavigate();
@@ -31,11 +24,14 @@ const Users = () => {
     const [roleFilter, setRoleFilter] = useState("ALL");
     const [statusFilter, setStatusFilter] = useState("ALL");
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
+
     const [error, setError] = useState("");
     const [selectedUser, setSelectedUser] = useState(null);
     const [updatingStatus, setUpdatingStatus] = useState(false);
 
-    const fetchUsers = async (isRefresh = false) => {
+    const fetchUsers = useCallback(async (isRefresh = false) => {
         try {
             if (isRefresh) {
                 setRefreshing(true);
@@ -49,15 +45,12 @@ const Users = () => {
 
             if (!response?.success) {
                 throw new Error(
-                    response?.message ||
-                    "Failed to fetch users."
+                    response?.message || "Failed to fetch users."
                 );
             }
 
             setUsers(
-                Array.isArray(response.data)
-                    ? response.data
-                    : []
+                Array.isArray(response.data) ? response.data : []
             );
         } catch (err) {
             if (err.response?.status === 401) {
@@ -79,14 +72,14 @@ const Users = () => {
             setLoading(false);
             setRefreshing(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchUsers();
-    }, []);
+    }, [fetchUsers]);
 
     const filteredUsers = useMemo(() => {
-        const searchValue = search.trim().toLowerCase();
+        const term = search.trim().toLowerCase();
 
         return users.filter((user) => {
             const fullName =
@@ -95,36 +88,56 @@ const Users = () => {
                     .toLowerCase();
 
             const matchesSearch =
-                !searchValue ||
-                fullName.includes(searchValue) ||
-                (user.email || "")
-                    .toLowerCase()
-                    .includes(searchValue) ||
-                (user.phone || "")
-                    .toLowerCase()
-                    .includes(searchValue) ||
+                !term ||
+                fullName.includes(term) ||
+                (user.email || "").toLowerCase().includes(term) ||
+                (user.phone || "").toLowerCase().includes(term) ||
                 (user.organizationName || "")
                     .toLowerCase()
-                    .includes(searchValue);
+                    .includes(term);
 
             const matchesRole =
-                roleFilter === "ALL" ||
-                user.role === roleFilter;
+                roleFilter === "ALL" || user.role === roleFilter;
 
             const matchesStatus =
                 statusFilter === "ALL" ||
-                (statusFilter === "ACTIVE" &&
-                    user.enabled === true) ||
-                (statusFilter === "INACTIVE" &&
-                    user.enabled === false);
+                (statusFilter === "ACTIVE" && user.enabled === true) ||
+                (statusFilter === "INACTIVE" && user.enabled === false);
 
-            return (
-                matchesSearch &&
-                matchesRole &&
-                matchesStatus
-            );
+            return matchesSearch && matchesRole && matchesStatus;
         });
     }, [users, search, roleFilter, statusFilter]);
+
+    // Reset pagination when search, filters, or page size change.
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search, roleFilter, statusFilter, pageSize]);
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredUsers.length / pageSize)
+    );
+
+    const safePage = Math.min(currentPage, totalPages);
+
+    const paginatedUsers = useMemo(() => {
+        const startIndex = (safePage - 1) * pageSize;
+
+        return filteredUsers.slice(
+            startIndex,
+            startIndex + pageSize
+        );
+    }, [filteredUsers, safePage, pageSize]);
+
+    const startItem =
+        filteredUsers.length === 0
+            ? 0
+            : (safePage - 1) * pageSize + 1;
+
+    const endItem = Math.min(
+        safePage * pageSize,
+        filteredUsers.length
+    );
 
     const totalUsers = users.length;
 
@@ -141,43 +154,34 @@ const Users = () => {
     ).length;
 
     const formatRole = (role) => {
-        if (!role) {
-            return "—";
-        }
+        if (!role) return "—";
 
         return role
             .toLowerCase()
             .split("_")
             .map(
                 (word) =>
-                    word.charAt(0).toUpperCase() +
-                    word.slice(1)
+                    word.charAt(0).toUpperCase() + word.slice(1)
             )
             .join(" ");
     };
 
     const getInitials = (user) => {
-        const first =
-            user.firstName?.charAt(0) || "";
+        const initials =
+            `${user.firstName?.charAt(0) || ""}${user.lastName?.charAt(0) || ""}`
+                .toUpperCase();
 
-        const last =
-            user.lastName?.charAt(0) || "";
-
-        return `${first}${last}`.toUpperCase() || "U";
+        return initials || "U";
     };
 
-    const formatDate = (date) => {
-        if (!date) {
-            return "—";
-        }
+    const formatDate = (value) => {
+        if (!value) return "—";
 
-        const parsed = new Date(date);
+        const date = new Date(value);
 
-        if (Number.isNaN(parsed.getTime())) {
-            return "—";
-        }
+        if (Number.isNaN(date.getTime())) return "—";
 
-        return parsed.toLocaleDateString("en-IN", {
+        return date.toLocaleDateString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric",
@@ -185,9 +189,7 @@ const Users = () => {
     };
 
     const handleStatusUpdate = async () => {
-        if (!selectedUser) {
-            return;
-        }
+        if (!selectedUser || updatingStatus) return;
 
         try {
             setUpdatingStatus(true);
@@ -195,26 +197,21 @@ const Users = () => {
 
             const newStatus = !selectedUser.enabled;
 
-            const response =
-                await updateAdminUserStatus(
-                    selectedUser.id,
-                    newStatus
-                );
+            const response = await updateAdminUserStatus(
+                selectedUser.id,
+                newStatus
+            );
 
             if (!response?.success) {
                 throw new Error(
-                    response?.message ||
-                    "Failed to update user status."
+                    response?.message || "Failed to update user status."
                 );
             }
 
             setUsers((previousUsers) =>
                 previousUsers.map((user) =>
                     user.id === selectedUser.id
-                        ? {
-                              ...user,
-                              enabled: newStatus,
-                          }
+                        ? { ...user, enabled: newStatus }
                         : user
                 )
             );
@@ -241,44 +238,42 @@ const Users = () => {
         }
     };
 
+    const clearFilters = () => {
+        setSearch("");
+        setRoleFilter("ALL");
+        setStatusFilter("ALL");
+    };
+
     if (loading) {
         return (
             <div className="admin-users-page">
                 <div className="admin-users-header">
                     <div>
-                        <div className="admin-users-skeleton small" />
-                        <div className="admin-users-skeleton title" />
+                        <span className="admin-users-eyebrow">
+                            PLATFORM
+                        </span>
+                        <h1>User Management</h1>
+                        <p>Loading users…</p>
                     </div>
                 </div>
 
                 <div className="admin-users-summary">
                     {[1, 2, 3, 4].map((item) => (
                         <div
-                            key={item}
                             className="admin-users-summary-card"
+                            key={item}
                         >
-                            <div className="admin-users-skeleton icon" />
-                            <div>
-                                <div className="admin-users-skeleton number" />
-                                <div className="admin-users-skeleton label" />
-                            </div>
+                            <div className="admin-users-skeleton" />
                         </div>
                     ))}
                 </div>
 
-                <div className="admin-users-table-card">
-                    <div className="admin-users-skeleton table-heading" />
-
-                    {[1, 2, 3, 4, 5].map((item) => (
-                        <div
-                            key={item}
-                            className="admin-users-table-skeleton"
-                        >
-                            <div className="admin-users-skeleton row" />
-                            <div className="admin-users-skeleton row" />
-                            <div className="admin-users-skeleton row" />
-                        </div>
-                    ))}
+                <div className="admin-users-loading">
+                    <Loader2
+                        className="admin-users-spin"
+                        size={28}
+                    />
+                    Loading users…
                 </div>
             </div>
         );
@@ -286,56 +281,52 @@ const Users = () => {
 
     return (
         <div className="admin-users-page">
-
             {/* Header */}
-            <div className="admin-users-header">
+            <header className="admin-users-header">
                 <div>
                     <span className="admin-users-eyebrow">
                         PLATFORM
                     </span>
-
                     <h1>User Management</h1>
-
                     <p>
                         Manage users and account access across
                         the RentFlow platform.
                     </p>
                 </div>
-               <div className="admin-users-header-actions">
-    <button
-        className="admin-users-refresh-button"
-        onClick={() => fetchUsers(true)}
-        disabled={refreshing}
-    >
-        <RefreshCw
-            size={17}
-            className={
-                refreshing
-                    ? "admin-users-spin"
-                    : ""
-            }
-        />
-        Refresh
-    </button>
 
-    <button
-        className="primary-button"
-        onClick={() =>
-            navigate("/admin/users/new")
-        }
-    >
-        + Create Owner
-    </button>
-</div>
-            </div>
-
-            {/* Error */}
-            {error && (
-                <div className="admin-users-error">
-                    <XCircle size={18} />
-                    <span>{error}</span>
+                <div className="admin-users-header-actions">
+                    <button
+                        type="button"
+                        className="admin-users-refresh-button"
+                        onClick={() => fetchUsers(true)}
+                        disabled={refreshing}
+                    >
+                        <RefreshCw
+                            size={17}
+                            className={
+                                refreshing ? "admin-users-spin" : ""
+                            }
+                        />
+                        Refresh
+                    </button>
 
                     <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() => navigate("/admin/users/new")}
+                    >
+                        + Create Owner
+                    </button>
+                </div>
+            </header>
+
+            {/* Error message */}
+            {error && (
+                <div className="admin-users-error" role="alert">
+                    <XCircle size={18} />
+                    <span>{error}</span>
+                    <button
+                        type="button"
                         onClick={() => fetchUsers()}
                     >
                         Retry
@@ -344,13 +335,14 @@ const Users = () => {
             )}
 
             {/* Summary */}
-            <div className="admin-users-summary">
-
+            <section
+                className="admin-users-summary"
+                aria-label="User summary"
+            >
                 <div className="admin-users-summary-card">
                     <div className="admin-users-summary-icon blue">
                         <UsersIcon size={21} />
                     </div>
-
                     <div>
                         <strong>{totalUsers}</strong>
                         <span>Total Users</span>
@@ -361,7 +353,6 @@ const Users = () => {
                     <div className="admin-users-summary-icon green">
                         <UserCheck size={21} />
                     </div>
-
                     <div>
                         <strong>{activeUsers}</strong>
                         <span>Active Users</span>
@@ -372,7 +363,6 @@ const Users = () => {
                     <div className="admin-users-summary-icon gray">
                         <UserX size={21} />
                     </div>
-
                     <div>
                         <strong>{inactiveUsers}</strong>
                         <span>Inactive Users</span>
@@ -383,79 +373,64 @@ const Users = () => {
                     <div className="admin-users-summary-icon purple">
                         <ShieldCheck size={21} />
                     </div>
-
                     <div>
                         <strong>{superAdmins}</strong>
                         <span>Super Admins</span>
                     </div>
                 </div>
+            </section>
 
-            </div>
-
-            {/* Toolbar */}
-            <div className="admin-users-toolbar">
-
+            {/* Search and filters */}
+            <section
+                className="admin-users-toolbar"
+                aria-label="Search and filters"
+            >
                 <div className="admin-users-search">
                     <Search size={18} />
-
                     <input
-                        type="text"
-                        placeholder="Search by name, email, phone or organization..."
+                        type="search"
+                        aria-label="Search users"
+                        placeholder="Search by name, email, phone or organization…"
                         value={search}
-                        onChange={(event) =>
-                            setSearch(event.target.value)
-                        }
+                        onChange={(event) => setSearch(event.target.value)}
                     />
                 </div>
 
                 <select
+                    aria-label="Filter by role"
                     value={roleFilter}
                     onChange={(event) =>
                         setRoleFilter(event.target.value)
                     }
                 >
                     <option value="ALL">All Roles</option>
-                    <option value="SUPER_ADMIN">
-                        Super Admin
-                    </option>
-                    <option value="OWNER">
-                        Owner
-                    </option>
-                    <option value="MANAGER">
-                        Manager
-                    </option>
-                    <option value="TENANT">
-                        Tenant
-                    </option>
+                    <option value="SUPER_ADMIN">Super Admin</option>
+                    <option value="OWNER">Owner</option>
+                    <option value="MANAGER">Manager</option>
+                    <option value="TENANT">Tenant</option>
                 </select>
 
                 <select
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(event) =>
                         setStatusFilter(event.target.value)
                     }
                 >
-                    <option value="ALL">
-                        All Status
-                    </option>
-                    <option value="ACTIVE">
-                        Active
-                    </option>
-                    <option value="INACTIVE">
-                        Inactive
-                    </option>
+                    <option value="ALL">All Status</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
                 </select>
-
-            </div>
+            </section>
 
             {/* Result count */}
             <div className="admin-users-result-info">
-                Showing{" "}
-                <strong>{filteredUsers.length}</strong>{" "}
-                of <strong>{totalUsers}</strong> users
+                Showing <strong>{startItem}–{endItem}</strong> of{" "}
+                <strong>{filteredUsers.length}</strong> matching users
+                {" "}({totalUsers} total)
             </div>
 
-            {/* Empty */}
+            {/* Empty state */}
             {filteredUsers.length === 0 ? (
                 <div className="admin-users-empty">
                     <UsersIcon size={46} />
@@ -476,11 +451,8 @@ const Users = () => {
                         roleFilter !== "ALL" ||
                         statusFilter !== "ALL") && (
                         <button
-                            onClick={() => {
-                                setSearch("");
-                                setRoleFilter("ALL");
-                                setStatusFilter("ALL");
-                            }}
+                            type="button"
+                            onClick={clearFilters}
                         >
                             Clear Filters
                         </button>
@@ -504,22 +476,20 @@ const Users = () => {
                                 </thead>
 
                                 <tbody>
-                                    {filteredUsers.map((user) => (
+                                    {paginatedUsers.map((user) => (
                                         <tr key={user.id}>
                                             <td>
                                                 <div className="admin-user-cell">
                                                     <div className="admin-user-avatar">
                                                         {getInitials(user)}
                                                     </div>
-
                                                     <div>
                                                         <strong>
                                                             {user.firstName}{" "}
                                                             {user.lastName}
                                                         </strong>
-
                                                         <span>
-                                                            {user.email}
+                                                            {user.email || "—"}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -527,7 +497,7 @@ const Users = () => {
 
                                             <td>
                                                 <span
-                                                    className={`admin-user-role role-${user.role?.toLowerCase()}`}
+                                                    className={`admin-user-role role-${user.role?.toLowerCase() || "unknown"}`}
                                                 >
                                                     {formatRole(user.role)}
                                                 </span>
@@ -539,7 +509,6 @@ const Users = () => {
                                                         {user.organizationName ||
                                                             "Platform"}
                                                     </strong>
-
                                                     {user.organizationId && (
                                                         <span>
                                                             ID #{user.organizationId}
@@ -557,15 +526,10 @@ const Users = () => {
                                                     }
                                                 >
                                                     {user.enabled ? (
-                                                        <CheckCircle2
-                                                            size={14}
-                                                        />
+                                                        <CheckCircle2 size={14} />
                                                     ) : (
-                                                        <XCircle
-                                                            size={14}
-                                                        />
+                                                        <XCircle size={14} />
                                                     )}
-
                                                     {user.enabled
                                                         ? "Active"
                                                         : "Inactive"}
@@ -574,16 +538,16 @@ const Users = () => {
 
                                             <td>
                                                 <span className="admin-user-date">
-                                                    {formatDate(
-                                                        user.createdAt
-                                                    )}
+                                                    {formatDate(user.createdAt)}
                                                 </span>
                                             </td>
 
                                             <td>
                                                 <div className="admin-user-actions">
                                                     <button
+                                                        type="button"
                                                         title="View User"
+                                                        aria-label={`View ${user.firstName || "user"}`}
                                                         onClick={() =>
                                                             navigate(
                                                                 `/admin/users/${user.id}`
@@ -594,10 +558,16 @@ const Users = () => {
                                                     </button>
 
                                                     <button
+                                                        type="button"
                                                         title={
                                                             user.enabled
                                                                 ? "Disable User"
                                                                 : "Enable User"
+                                                        }
+                                                        aria-label={
+                                                            user.enabled
+                                                                ? "Disable user"
+                                                                : "Enable user"
                                                         }
                                                         className={
                                                             user.enabled
@@ -605,17 +575,13 @@ const Users = () => {
                                                                 : "success"
                                                         }
                                                         onClick={() =>
-                                                            setSelectedUser(
-                                                                user
-                                                            )
+                                                            setSelectedUser(user)
                                                         }
                                                     >
                                                         {user.enabled ? (
                                                             <UserX size={17} />
                                                         ) : (
-                                                            <UserCheck
-                                                                size={17}
-                                                            />
+                                                            <UserCheck size={17} />
                                                         )}
                                                     </button>
                                                 </div>
@@ -629,8 +595,8 @@ const Users = () => {
 
                     {/* Mobile cards */}
                     <div className="admin-users-mobile-list">
-                        {filteredUsers.map((user) => (
-                            <div
+                        {paginatedUsers.map((user) => (
+                            <article
                                 key={user.id}
                                 className="admin-user-mobile-card"
                             >
@@ -639,16 +605,12 @@ const Users = () => {
                                         <div className="admin-user-avatar">
                                             {getInitials(user)}
                                         </div>
-
                                         <div>
                                             <strong>
                                                 {user.firstName}{" "}
                                                 {user.lastName}
                                             </strong>
-
-                                            <span>
-                                                {user.email}
-                                            </span>
+                                            <span>{user.email || "—"}</span>
                                         </div>
                                     </div>
 
@@ -659,51 +621,38 @@ const Users = () => {
                                                 : "admin-user-status inactive"
                                         }
                                     >
-                                        {user.enabled
-                                            ? "Active"
-                                            : "Inactive"}
+                                        {user.enabled ? "Active" : "Inactive"}
                                     </span>
                                 </div>
 
                                 <div className="admin-user-mobile-details">
                                     <div>
                                         <span>Role</span>
-                                        <strong>
-                                            {formatRole(user.role)}
-                                        </strong>
+                                        <strong>{formatRole(user.role)}</strong>
                                     </div>
-
                                     <div>
                                         <span>Organization</span>
                                         <strong>
-                                            {user.organizationName ||
-                                                "Platform"}
+                                            {user.organizationName || "Platform"}
                                         </strong>
                                     </div>
-
                                     <div>
                                         <span>Phone</span>
-                                        <strong>
-                                            {user.phone || "—"}
-                                        </strong>
+                                        <strong>{user.phone || "—"}</strong>
                                     </div>
-
                                     <div>
                                         <span>Created</span>
                                         <strong>
-                                            {formatDate(
-                                                user.createdAt
-                                            )}
+                                            {formatDate(user.createdAt)}
                                         </strong>
                                     </div>
                                 </div>
 
                                 <div className="admin-user-mobile-actions">
                                     <button
+                                        type="button"
                                         onClick={() =>
-                                            navigate(
-                                                `/admin/users/${user.id}`
-                                            )
+                                            navigate(`/admin/users/${user.id}`)
                                         }
                                     >
                                         <Eye size={16} />
@@ -711,14 +660,11 @@ const Users = () => {
                                     </button>
 
                                     <button
+                                        type="button"
                                         className={
-                                            user.enabled
-                                                ? "danger"
-                                                : "success"
+                                            user.enabled ? "danger" : "success"
                                         }
-                                        onClick={() =>
-                                            setSelectedUser(user)
-                                        }
+                                        onClick={() => setSelectedUser(user)}
                                     >
                                         {user.enabled ? (
                                             <>
@@ -733,17 +679,88 @@ const Users = () => {
                                         )}
                                     </button>
                                 </div>
-                            </div>
+                            </article>
                         ))}
                     </div>
+
+                    {/* Pagination */}
+                    <nav
+                        className="admin-users-pagination"
+                        aria-label="User table pagination"
+                    >
+                        <div className="admin-users-page-size">
+                            <label htmlFor="admin-users-page-size">
+                                Rows per page
+                            </label>
+
+                            <select
+                                id="admin-users-page-size"
+                                value={pageSize}
+                                onChange={(event) =>
+                                    setPageSize(Number(event.target.value))
+                                }
+                            >
+                                {PAGE_SIZES.map((size) => (
+                                    <option value={size} key={size}>
+                                        {size}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="admin-users-page-navigation">
+                            <span>
+                                Page {safePage} of {totalPages}
+                            </span>
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setCurrentPage((page) =>
+                                        Math.max(1, page - 1)
+                                    )
+                                }
+                                disabled={safePage <= 1}
+                            >
+                                Previous
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setCurrentPage((page) =>
+                                        Math.min(totalPages, page + 1)
+                                    )
+                                }
+                                disabled={safePage >= totalPages}
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </nav>
                 </>
             )}
 
-            {/* Status modal */}
+            {/* Enable/disable confirmation modal */}
             {selectedUser && (
-                <div className="admin-users-modal-overlay">
-                    <div className="admin-users-modal">
-
+                <div
+                    className="admin-users-modal-overlay"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (
+                            event.target === event.currentTarget &&
+                            !updatingStatus
+                        ) {
+                            setSelectedUser(null);
+                        }
+                    }}
+                >
+                    <div
+                        className="admin-users-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="admin-users-modal-title"
+                    >
                         <div
                             className={
                                 selectedUser.enabled
@@ -758,7 +775,7 @@ const Users = () => {
                             )}
                         </div>
 
-                        <h2>
+                        <h2 id="admin-users-modal-title">
                             {selectedUser.enabled
                                 ? "Disable User?"
                                 : "Enable User?"}
@@ -766,9 +783,7 @@ const Users = () => {
 
                         <p>
                             Are you sure you want to{" "}
-                            {selectedUser.enabled
-                                ? "disable"
-                                : "enable"}{" "}
+                            {selectedUser.enabled ? "disable" : "enable"}{" "}
                             <strong>
                                 {selectedUser.firstName}{" "}
                                 {selectedUser.lastName}
@@ -782,16 +797,16 @@ const Users = () => {
 
                         <div className="admin-users-modal-actions">
                             <button
+                                type="button"
                                 className="admin-users-cancel"
-                                onClick={() =>
-                                    setSelectedUser(null)
-                                }
+                                onClick={() => setSelectedUser(null)}
                                 disabled={updatingStatus}
                             >
                                 Cancel
                             </button>
 
                             <button
+                                type="button"
                                 className={
                                     selectedUser.enabled
                                         ? "admin-users-confirm danger"
@@ -806,7 +821,7 @@ const Users = () => {
                                             size={17}
                                             className="admin-users-spin"
                                         />
-                                        Updating...
+                                        Updating…
                                     </>
                                 ) : selectedUser.enabled ? (
                                     <>
@@ -824,7 +839,6 @@ const Users = () => {
                     </div>
                 </div>
             )}
-
         </div>
     );
 };

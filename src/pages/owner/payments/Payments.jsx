@@ -1,10 +1,81 @@
-import React, { useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    AlertCircle,
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    LoaderCircle,
+    Search,
+    X,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
 import {
     getPayments,
     markPaymentAsPaid,
 } from "../../../services/paymentService";
 import "./Payments.css";
+
+const localDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+const unwrapPage = (response) => {
+    let result = response?.data ?? response;
+    result = result?.data ?? result;
+
+    if (Array.isArray(result)) {
+        return { content: result, totalPages: 1, totalElements: result.length };
+    }
+
+    if (Array.isArray(result?.content)) return result;
+
+    return { content: [], totalPages: 0, totalElements: 0 };
+};
+
+const formatPaymentType = (type) => {
+    switch (String(type || "").toUpperCase()) {
+        case "SECURITY_DEPOSIT":
+            return "Security Deposit";
+        case "RENT":
+            return "Rent";
+        default:
+            return type || "Payment";
+    }
+};
+
+const formatCurrency = (value) =>
+    Number(value || 0).toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2,
+    });
+
+const formatDate = (value) => {
+    if (!value) return "—";
+
+    const parts = String(value).slice(0, 10).split("-");
+    if (parts.length !== 3) return "—";
+
+    const date = new Date(
+        Number(parts[0]),
+        Number(parts[1]) - 1,
+        Number(parts[2])
+    );
+
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    });
+};
 
 const Payments = () => {
     const navigate = useNavigate();
@@ -12,559 +83,462 @@ const Payments = () => {
     const [payments, setPayments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
 
     const [page, setPage] = useState(0);
-const [totalPages, setTotalPages] = useState(0);
-const pageSize = 10;
-
-    const [search, setSearch] = useState("");
+    const [totalPages, setTotalPages] = useState(0);
+    const [totalElements, setTotalElements] = useState(0);
     const [statusFilter, setStatusFilter] = useState("ALL");
+    const [search, setSearch] = useState("");
 
-    const [markingId, setMarkingId] = useState(null);
-    const [showConfirm, setShowConfirm] = useState(false);
     const [selectedPayment, setSelectedPayment] = useState(null);
+    const [recordedPaymentDate, setRecordedPaymentDate] =
+        useState(localDateString());
+    const [recordedPaymentMethod, setRecordedPaymentMethod] =
+        useState("CASH");
+    const [transactionReference, setTransactionReference] = useState("");
+    const [markingId, setMarkingId] = useState(null);
 
- useEffect(() => {
-    loadPayments();
-}, [page, statusFilter]);
+    const pageSize = 10;
 
-const loadPayments = async () => {
-    try {
+    const loadPayments = useCallback(async () => {
         setLoading(true);
         setError("");
 
-        const response = await getPayments(
-            page,
-            pageSize,
-            statusFilter === "ALL" ? "" : statusFilter
-        );
+        try {
+            const response = await getPayments(
+                page,
+                pageSize,
+                statusFilter === "ALL" ? "" : statusFilter
+            );
 
-        console.log("Payments API response:", response);
+            if (response?.success === false) {
+                throw new Error(response.message || "Unable to load payments.");
+            }
 
-        const pageData = response?.data;
+            const pageData = unwrapPage(response);
+            setPayments(pageData.content || []);
+            setTotalPages(Number(pageData.totalPages || 0));
+            setTotalElements(Number(pageData.totalElements || 0));
+        } catch (err) {
+            setError(
+                err?.response?.data?.message ||
+                err?.message ||
+                "Failed to load payments."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [page, statusFilter]);
 
-        setPayments(pageData?.content || []);
-        setTotalPages(pageData?.totalPages || 0);
-
-    } catch (err) {
-        console.error("Failed to load payments:", err);
-
-        setError(
-            err.response?.data?.message ||
-            "Failed to load payments."
-        );
-    } finally {
-        setLoading(false);
-    }
-};
-
-const handleStatusChange = (value) => {
-    setStatusFilter(value);
-    setPage(0);
-};
+    useEffect(() => {
+        loadPayments();
+    }, [loadPayments]);
 
     const filteredPayments = useMemo(() => {
+        const query = search.trim().toLowerCase();
+
         return payments.filter((payment) => {
-            const searchValue = search.toLowerCase().trim();
+            if (!query) return true;
 
-            const matchesSearch =
-                !searchValue ||
-                String(payment.id || "")
-                    .toLowerCase()
-                    .includes(searchValue) ||
-                String(payment.tenantName || "")
-                    .toLowerCase()
-                    .includes(searchValue) ||
-                String(payment.propertyName || "")
-                    .toLowerCase()
-                    .includes(searchValue) ||
-                String(payment.leaseId || "")
-                    .toLowerCase()
-                    .includes(searchValue);
+            const values = [
+                payment.id,
+                payment.tenantName,
+                payment.propertyName,
+                payment.leaseId,
+                payment.transactionReference,
+                payment.status,
+                formatPaymentType(payment.paymentType),
+            ];
 
-            const matchesStatus =
-                statusFilter === "ALL" ||
-                payment.status === statusFilter;
-
-            return matchesSearch && matchesStatus;
+            return values.some((value) =>
+                String(value ?? "").toLowerCase().includes(query)
+            );
         });
-    }, [payments, search, statusFilter]);
+    }, [payments, search]);
 
-    const getStatusClass = (status) => {
-        switch (status) {
-            case "PAID":
-                return "payment-status paid";
+    const counts = useMemo(() => ({
+        paid: payments.filter((item) => item.status === "PAID").length,
+        pending: payments.filter((item) => item.status === "PENDING").length,
+        overdue: payments.filter((item) => item.status === "OVERDUE").length,
+    }), [payments]);
 
-            case "OVERDUE":
-                return "payment-status overdue";
-
-            case "PENDING":
-                return "payment-status pending";
-
-            default:
-                return "payment-status";
-        }
+    const openManualPayment = (payment) => {
+        setSelectedPayment(payment);
+        setRecordedPaymentDate(localDateString());
+        setRecordedPaymentMethod("CASH");
+        setTransactionReference("");
+        setError("");
+        setSuccess("");
     };
 
-    const formatDate = (date) => {
-        if (!date) {
-            return "-";
-        }
+    const closeManualPayment = () => {
+        if (markingId !== null) return;
 
-        return new Date(date).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-        });
+        setSelectedPayment(null);
+        setTransactionReference("");
     };
 
-    const formatAmount = (amount) => {
-        if (amount === null || amount === undefined) {
-            return "₹0";
-        }
+    const handleMarkAsPaid = async (event) => {
+        event.preventDefault();
 
-        return new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: "INR",
-            maximumFractionDigits: 0,
-        }).format(amount);
-    };
+        if (!selectedPayment) return;
 
-    const handleMarkAsPaid = async () => {
-        if (!selectedPayment) {
+        if (!recordedPaymentDate || !recordedPaymentMethod) {
+            setError("Payment date and payment method are required.");
             return;
         }
 
         try {
             setMarkingId(selectedPayment.id);
             setError("");
+            setSuccess("");
 
-            await markPaymentAsPaid(selectedPayment.id);
+            const response = await markPaymentAsPaid(selectedPayment.id, {
+                paymentDate: recordedPaymentDate,
+                paymentMethod: recordedPaymentMethod,
+                transactionReference: transactionReference.trim() || null,
+            });
 
-            setShowConfirm(false);
+            if (response?.success === false) {
+                throw new Error(response.message || "Unable to record payment.");
+            }
+
             setSelectedPayment(null);
+            setSuccess(
+                `Payment #${selectedPayment.id} has been recorded as paid.`
+            );
 
             await loadPayments();
         } catch (err) {
-            console.error("Failed to mark payment as paid:", err);
-
             setError(
-                err.response?.data?.message ||
-                "Failed to mark payment as paid."
+                err?.response?.data?.message ||
+                err?.message ||
+                "Failed to record the payment."
             );
         } finally {
             setMarkingId(null);
         }
     };
 
-    const openPaymentDetails = (id) => {
-        navigate(`/payments/${id}`);
+    const handleFilterChange = (event) => {
+        setStatusFilter(event.target.value);
+        setPage(0);
     };
 
-    if (loading) {
-        return (
-            <div className="payments-page">
-                <div className="payments-header">
-                    <div>
-                        <div className="payment-skeleton-title"></div>
-                        <div className="payment-skeleton-subtitle"></div>
-                    </div>
-                </div>
-
-                <div className="payments-skeleton-grid">
-                    {Array.from({ length: 6 }).map((_, index) => (
-                        <div
-                            className="payment-skeleton-card"
-                            key={index}
-                        >
-                            <div className="skeleton-line large"></div>
-                            <div className="skeleton-line"></div>
-                            <div className="skeleton-line"></div>
-                            <div className="skeleton-line small"></div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    }
+    const getStatusClass = (status) => {
+        switch (String(status || "").toUpperCase()) {
+            case "PAID":
+                return "owner-status owner-status-paid";
+            case "PENDING":
+                return "owner-status owner-status-pending";
+            case "OVERDUE":
+                return "owner-status owner-status-overdue";
+            case "FAILED":
+                return "owner-status owner-status-failed";
+            default:
+                return "owner-status";
+        }
+    };
 
     return (
-        <div className="payments-page">
-
-            {/* Header */}
-            <div className="payments-header">
+        <main className="owner-payments-page">
+            <header className="owner-payments-header">
                 <div>
+                    <span className="owner-payments-eyebrow">MANAGEMENT</span>
                     <h1>Payments</h1>
-                    <p>
-                        Track rent payments, due dates and payment status.
-                    </p>
+                    <p>Track rent and security-deposit payments and record offline payments.</p>
                 </div>
 
                 <button
                     type="button"
-                    className="record-payment-btn"
+                    className="owner-primary-button"
                     onClick={() => navigate("/payments/new")}
                 >
                     + Record Payment
                 </button>
-            </div>
+            </header>
 
-            {/* Error */}
             {error && (
-                <div className="payments-error">
+                <div className="owner-payment-alert owner-payment-alert-error" role="alert">
+                    <AlertCircle size={18} />
                     <span>{error}</span>
-
-                    <button
-                        type="button"
-                        onClick={loadPayments}
-                    >
-                        Retry
+                    <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
+                        <X size={16} />
                     </button>
                 </div>
             )}
 
-            {/* Filters */}
-            <div className="payments-toolbar">
+            {success && (
+                <div className="owner-payment-alert owner-payment-alert-success" role="status">
+                    <CheckCircle2 size={18} />
+                    <span>{success}</span>
+                    <button type="button" onClick={() => setSuccess("")} aria-label="Dismiss success">
+                        <X size={16} />
+                    </button>
+                </div>
+            )}
 
-                <div className="payment-search">
-                    <span className="search-icon">⌕</span>
+            <section className="owner-payment-stats">
+                <article>
+                    <span>Payments on this page</span>
+                    <strong>{totalElements}</strong>
+                </article>
+                <article>
+                    <span>Paid on this page</span>
+                    <strong>{counts.paid}</strong>
+                </article>
+                <article>
+                    <span>Pending on this page</span>
+                    <strong>{counts.pending}</strong>
+                </article>
+                <article>
+                    <span>Overdue on this page</span>
+                    <strong>{counts.overdue}</strong>
+                </article>
+            </section>
 
-                    <input
-                        type="text"
-                        placeholder="Search by payment ID, tenant, property or lease..."
-                        value={search}
-                        onChange={(e) =>
-                            setSearch(e.target.value)
-                        }
-                    />
+            <section className="owner-payments-panel">
+                <div className="owner-payments-toolbar">
+                    <label className="owner-payment-search">
+                        <Search size={17} />
+                        <input
+                            type="search"
+                            placeholder="Search ID, tenant, property, lease or type…"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                        />
+                    </label>
+
+                    <select
+                        className="owner-payment-filter"
+                        value={statusFilter}
+                        onChange={handleFilterChange}
+                        aria-label="Filter by payment status"
+                    >
+                        <option value="ALL">All statuses</option>
+                        <option value="PENDING">Pending</option>
+                        <option value="OVERDUE">Overdue</option>
+                        <option value="PAID">Paid</option>
+                        <option value="FAILED">Failed</option>
+                    </select>
                 </div>
 
-               <select
-    value={statusFilter}
-    onChange={(e) =>
-        handleStatusChange(e.target.value)
-    }
-    className="payment-status-filter"
->
-                    <option value="ALL">All Status</option>
-                    <option value="PAID">Paid</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="OVERDUE">Overdue</option>
-                </select>
-
-            </div>
-
-            {/* Summary */}
-            <div className="payment-summary">
-                <div className="payment-summary-card">
-                    <span>Total Payments</span>
-                    <strong>{payments.length}</strong>
-                </div>
-
-                <div className="payment-summary-card">
-                    <span>Paid</span>
-                    <strong>
-                        {
-                            payments.filter(
-                                (payment) =>
-                                    payment.status === "PAID"
-                            ).length
-                        }
-                    </strong>
-                </div>
-
-                <div className="payment-summary-card">
-                    <span>Pending</span>
-                    <strong>
-                        {
-                            payments.filter(
-                                (payment) =>
-                                    payment.status === "PENDING"
-                            ).length
-                        }
-                    </strong>
-                </div>
-
-                <div className="payment-summary-card">
-                    <span>Overdue</span>
-                    <strong>
-                        {
-                            payments.filter(
-                                (payment) =>
-                                    payment.status === "OVERDUE"
-                            ).length
-                        }
-                    </strong>
-                </div>
-            </div>
-
-            {/* Empty State */}
-            {filteredPayments.length === 0 ? (
-                <div className="payments-empty">
-
-                    <div className="payment-empty-icon">
-                        ₹
+                {loading ? (
+                    <div className="owner-payments-loading">
+                        <LoaderCircle size={26} className="owner-spin" />
+                        <span>Loading payments…</span>
                     </div>
+                ) : filteredPayments.length === 0 ? (
+                    <div className="owner-payments-empty">
+                        <h2>No payments found</h2>
+                        <p>Try another search term or status filter.</p>
+                    </div>
+                ) : (
+                    <div className="owner-payments-table-wrap">
+                        <table className="owner-payments-table">
+                            <thead>
+                                <tr>
+                                    <th>Payment</th>
+                                    <th>Tenant</th>
+                                    <th>Property</th>
+                                    <th>Amount</th>
+                                    <th>Due date</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredPayments.map((payment) => {
+                                    const payable = ["PENDING", "OVERDUE"].includes(
+                                        String(payment.status || "").toUpperCase()
+                                    );
 
-                    <h2>
-                        {payments.length === 0
-                            ? "No payments found"
-                            : "No matching payments"}
-                    </h2>
+                                    return (
+                                        <tr key={payment.id}>
+                                            <td>
+                                                <strong>#{payment.id}</strong>
+                                                <small>{payment.transactionReference || "No reference"}</small>
+                                            </td>
+                                            <td>{payment.tenantName || "—"}</td>
+                                            <td>{payment.propertyName || "—"}</td>
+                                            <td className="owner-payment-amount">
+                                                {formatCurrency(payment.amount)}
+                                            </td>
+                                            <td>{formatDate(payment.dueDate)}</td>
+                                            <td>{formatPaymentType(payment.paymentType)}</td>
+                                            <td>
+                                                <span className={getStatusClass(payment.status)}>
+                                                    {payment.status || "UNKNOWN"}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="owner-payment-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="owner-secondary-button"
+                                                        onClick={() => navigate(`/payments/${payment.id}`)}
+                                                    >
+                                                        Details
+                                                    </button>
+                                                    {payable && (
+                                                        <button
+                                                            type="button"
+                                                            className="owner-paid-button"
+                                                            disabled={markingId === payment.id}
+                                                            onClick={() => openManualPayment(payment)}
+                                                        >
+                                                            Mark paid
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
 
-                    <p>
-                        {payments.length === 0
-                            ? "Record your first payment to start tracking rental payments."
-                            : "Try changing your search or status filter."}
-                    </p>
-
-                    {payments.length === 0 && (
+                <footer className="owner-payments-pagination">
+                    <span>
+                        Page {totalPages === 0 ? 0 : page + 1} of {totalPages}
+                    </span>
+                    <div>
                         <button
                             type="button"
-                            className="record-payment-btn"
-                            onClick={() =>
-                                navigate("/payments/new")
-                            }
+                            className="owner-secondary-button"
+                            disabled={page <= 0 || loading}
+                            onClick={() => setPage((current) => Math.max(0, current - 1))}
                         >
-                            + Record Payment
+                            <ChevronLeft size={16} />
+                            Previous
                         </button>
-                    )}
-
-                </div>
-            ) : (
-
-                /* Payment Table */
-                <div className="payments-table-container">
-
-                    <table className="payments-table">
-
-                        <thead>
-                            <tr>
-                                <th>Payment</th>
-                                <th>Tenant</th>
-                                <th>Property</th>
-                                <th>Lease</th>
-                                <th>Amount</th>
-                                <th>Due Date</th>
-                                <th>Payment Date</th>
-                                <th>Method</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {filteredPayments.map((payment) => (
-                                <tr key={payment.id}>
-
-                                    <td>
-                                        <button
-                                            type="button"
-                                            className="payment-id"
-                                            onClick={() =>
-                                                openPaymentDetails(
-                                                    payment.id
-                                                )
-                                            }
-                                        >
-                                            #{payment.id}
-                                        </button>
-                                    </td>
-
-                                    <td>
-                                        <div className="tenant-cell">
-                                            <div className="tenant-avatar">
-                                                {payment.tenantName
-                                                    ?.charAt(0)
-                                                    ?.toUpperCase() || "T"}
-                                            </div>
-
-                                            <span>
-                                                {payment.tenantName ||
-                                                    "-"}
-                                            </span>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        {payment.propertyName || "-"}
-                                    </td>
-
-                                    <td>
-                                        #{payment.leaseId || "-"}
-                                    </td>
-
-                                    <td className="payment-amount">
-                                        {formatAmount(
-                                            payment.amount
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {formatDate(
-                                            payment.dueDate
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {formatDate(
-                                            payment.paymentDate
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {payment.paymentMethod ||
-                                            "-"}
-                                    </td>
-
-                                    <td>
-                                        <span
-                                            className={getStatusClass(
-                                                payment.status
-                                            )}
-                                        >
-                                            {payment.status ||
-                                                "UNKNOWN"}
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <div className="payment-actions">
-
-                                            <button
-                                                type="button"
-                                                className="view-payment-btn"
-                                                onClick={() =>
-                                                    openPaymentDetails(
-                                                        payment.id
-                                                    )
-                                                }
-                                            >
-                                                View
-                                            </button>
-
-                                            {payment.status !==
-                                                "PAID" && (
-                                                <button
-                                                    type="button"
-                                                    className="mark-paid-btn"
-                                                    disabled={
-                                                        markingId ===
-                                                        payment.id
-                                                    }
-                                                    onClick={() => {
-                                                        setSelectedPayment(
-                                                            payment
-                                                        );
-                                                        setShowConfirm(
-                                                            true
-                                                        );
-                                                    }}
-                                                >
-                                                    {markingId ===
-                                                    payment.id
-                                                        ? "..."
-                                                        : "Mark Paid"}
-                                                </button>
-                                            )}
-
-                                        </div>
-                                    </td>
-
-                                </tr>
-                            ))}
-                        </tbody>
-
-                    </table>
-
-                    {totalPages > 1 && (
-    <div className="payments-pagination">
-
-        <button
-            type="button"
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-        >
-            Previous
-        </button>
-
-        <span>
-            Page {page + 1} of {totalPages}
-        </span>
-
-        <button
-            type="button"
-            disabled={page >= totalPages - 1}
-            onClick={() => setPage(page + 1)}
-        >
-            Next
-        </button>
-
-    </div>
-)}
-
-                </div>
-            )}
-
-            {/* Confirmation Modal */}
-            {showConfirm && selectedPayment && (
-                <div className="payment-modal-overlay">
-
-                    <div className="payment-confirm-modal">
-
-                        <div className="payment-confirm-icon">
-                            ₹
-                        </div>
-
-                        <h2>Mark Payment as Paid?</h2>
-
-                        <p>
-                            Are you sure you want to mark payment{" "}
-                            <strong>
-                                #{selectedPayment.id}
-                            </strong>{" "}
-                            of{" "}
-                            <strong>
-                                {formatAmount(
-                                    selectedPayment.amount
-                                )}
-                            </strong>{" "}
-                            as paid?
-                        </p>
-
-                        <div className="payment-confirm-actions">
-
-                            <button
-                                type="button"
-                                className="cancel-payment-btn"
-                                disabled={markingId !== null}
-                                onClick={() => {
-                                    setShowConfirm(false);
-                                    setSelectedPayment(null);
-                                }}
-                            >
-                                Cancel
-                            </button>
-
-                            <button
-                                type="button"
-                                className="confirm-paid-btn"
-                                disabled={markingId !== null}
-                                onClick={handleMarkAsPaid}
-                            >
-                                {markingId !== null
-                                    ? "Processing..."
-                                    : "Yes, Mark Paid"}
-                            </button>
-
-                        </div>
-
+                        <button
+                            type="button"
+                            className="owner-secondary-button"
+                            disabled={loading || totalPages === 0 || page + 1 >= totalPages}
+                            onClick={() => setPage((current) => current + 1)}
+                        >
+                            Next
+                            <ChevronRight size={16} />
+                        </button>
                     </div>
+                </footer>
+            </section>
 
+            {selectedPayment && (
+                <div
+                    className="owner-modal-backdrop"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            closeManualPayment();
+                        }
+                    }}
+                >
+                    <section
+                        className="owner-payment-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="owner-manual-payment-title"
+                    >
+                        <header className="owner-modal-header">
+                            <div>
+                                <h2 id="owner-manual-payment-title">Record offline payment</h2>
+                                <p>
+                                    {formatPaymentType(selectedPayment.paymentType)}
+                                    {" "}· Payment #{selectedPayment.id}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className="owner-modal-close"
+                                onClick={closeManualPayment}
+                                disabled={markingId !== null}
+                                aria-label="Close dialog"
+                            >
+                                <X size={20} />
+                            </button>
+                        </header>
+
+                        <div className="owner-modal-amount">
+                            <span>Amount to record</span>
+                            <strong>{formatCurrency(selectedPayment.amount)}</strong>
+                        </div>
+
+                        <form onSubmit={handleMarkAsPaid}>
+                            <label className="owner-form-field">
+                                <span>Payment date *</span>
+                                <input
+                                    type="date"
+                                    required
+                                    max={localDateString()}
+                                    value={recordedPaymentDate}
+                                    onChange={(event) => setRecordedPaymentDate(event.target.value)}
+                                />
+                            </label>
+
+                            <label className="owner-form-field">
+                                <span>Payment method *</span>
+                                <select
+                                    required
+                                    value={recordedPaymentMethod}
+                                    onChange={(event) => setRecordedPaymentMethod(event.target.value)}
+                                >
+                                    <option value="CASH">Cash</option>
+                                    <option value="BANK_TRANSFER">Bank transfer</option>
+                                    <option value="UPI">UPI</option>
+                                    <option value="CARD">Card</option>
+                                </select>
+                            </label>
+
+                            <label className="owner-form-field">
+                                <span>Transaction reference (optional)</span>
+                                <input
+                                    type="text"
+                                    maxLength={150}
+                                    placeholder="Receipt number, UTR or reference"
+                                    value={transactionReference}
+                                    onChange={(event) => setTransactionReference(event.target.value)}
+                                />
+                            </label>
+
+                            <p className="owner-manual-payment-note">
+                                Only confirm this after you have received the money.
+                            </p>
+
+                            <div className="owner-modal-actions">
+                                <button
+                                    type="button"
+                                    className="owner-secondary-button"
+                                    onClick={closeManualPayment}
+                                    disabled={markingId !== null}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="owner-primary-button"
+                                    disabled={markingId !== null}
+                                >
+                                    {markingId === selectedPayment.id ? (
+                                        <>
+                                            <LoaderCircle size={16} className="owner-spin" />
+                                            Saving…
+                                        </>
+                                    ) : (
+                                        "Confirm payment received"
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </section>
                 </div>
             )}
-
-        </div>
+        </main>
     );
 };
 

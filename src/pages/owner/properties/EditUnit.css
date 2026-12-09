@@ -1,0 +1,587 @@
+/* =========================================================
+   EDIT UNIT PAGE
+   ========================================================= */
+
+.edit-unit-page {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.edit-unit-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 28px;
+}
+
+.edit-unit-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.edit-unit-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.edit-unit-title svg {
+    color: #2563eb;
+}
+
+.edit-unit-title h1 {
+    margin: 0;
+    color: #111827;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.edit-unit-header p {
+    margin: 6px 0 0;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.edit-unit-header p strong {
+    color: #374151;
+}
+
+
+/* =========================================================
+   BACK BUTTON
+   ========================================================= */
+
+.edit-unit-page .back-button {
+    width: 40px;
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+
+    background: #ffffff;
+    color: #374151;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.edit-unit-page .back-button:hover {
+    background: #f9fafb;
+    border-color: #d1d5db;
+}
+
+
+/* =========================================================
+   FORM
+   ========================================================= */
+
+.edit-unit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+
+/* =========================================================
+   SECTION
+   ========================================================= */
+
+.edit-unit-section {
+    padding: 24px;
+
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+
+    background: #ffffff;
+
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.section-heading {
+    margin-bottom: 20px;
+}
+
+.section-heading h2 {
+    margin: 0;
+
+    color: #111827;
+
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.section-heading p {
+    margin: 5px 0 0;
+
+    color: #6b7280;
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   FORM GRID
+   ========================================================= */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+
+/* =========================================================
+   FORM FIELD
+   ========================================================= */
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.form-field label {
+    margin-bottom: 7px;
+
+    color: #374151;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.form-field label span {
+    margin-left: 3px;
+    color: #dc2626;
+}
+
+.form-field input,
+.form-field select {
+    width: 100%;
+    min-height: 42px;
+
+    box-sizing: border-box;
+
+    padding: 9px 12px;
+
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+
+    background: #ffffff;
+    color: #111827;
+
+    font-family: inherit;
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.form-field input::placeholder {
+    color: #9ca3af;
+}
+
+.form-field input:hover,
+.form-field select:hover {
+    border-color: #9ca3af;
+}
+
+.form-field input:focus,
+.form-field select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.form-field input:disabled,
+.form-field select:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   STATUS
+   ========================================================= */
+
+.status-field {
+    max-width: 500px;
+}
+
+.status-field select {
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   CHECKBOXES
+   ========================================================= */
+
+.checkbox-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.checkbox-card {
+    min-height: 52px;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    box-sizing: border-box;
+
+    padding: 12px 14px;
+
+    border: 1px solid #e5e7eb;
+    border-radius: 9px;
+
+    background: #f9fafb;
+
+    color: #374151;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease;
+}
+
+.checkbox-card:hover {
+    border-color: #bfdbfe;
+    background: #f8fbff;
+}
+
+.checkbox-card input {
+    width: 17px;
+    height: 17px;
+
+    margin: 0;
+
+    accent-color: #2563eb;
+
+    cursor: pointer;
+}
+
+.checkbox-card:has(input:checked) {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+
+/* =========================================================
+   ALERTS
+   ========================================================= */
+
+.edit-unit-alert {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 13px 15px;
+
+    border-radius: 9px;
+
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.edit-unit-alert svg {
+    flex-shrink: 0;
+}
+
+.edit-unit-alert.error {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.edit-unit-alert.success {
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+
+.edit-unit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+
+    padding-top: 4px;
+}
+
+.edit-unit-page .btn {
+    min-height: 42px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 0 17px;
+
+    border-radius: 8px;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+.edit-unit-page .btn:active {
+    transform: scale(0.98);
+}
+
+.edit-unit-page .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+
+/* Secondary */
+
+.edit-unit-page .btn-secondary {
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    color: #374151;
+}
+
+.edit-unit-page .btn-secondary:hover:not(:disabled) {
+    background: #f9fafb;
+    border-color: #9ca3af;
+}
+
+
+/* Primary */
+
+.edit-unit-page .btn-primary {
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.edit-unit-page .btn-primary:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+}
+
+
+/* =========================================================
+   LOADING
+   ========================================================= */
+
+.edit-unit-loading {
+    min-height: 300px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #6b7280;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   ERROR PAGE
+   ========================================================= */
+
+.edit-unit-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    margin-bottom: 18px;
+    padding: 16px;
+
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.edit-unit-error svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.edit-unit-error strong {
+    display: block;
+
+    color: #991b1b;
+
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.edit-unit-error p {
+    margin: 4px 0 0;
+
+    color: #b91c1c;
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+    .edit-unit-page {
+        padding: 18px;
+    }
+
+    .edit-unit-title h1 {
+        font-size: 24px;
+    }
+
+    .edit-unit-section {
+        padding: 20px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .checkbox-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 480px) {
+
+    .edit-unit-page {
+        padding: 14px;
+    }
+
+    .edit-unit-header {
+        margin-bottom: 20px;
+    }
+
+    .edit-unit-header-left {
+        gap: 10px;
+    }
+
+    .edit-unit-page .back-button {
+        width: 36px;
+        height: 36px;
+    }
+
+    .edit-unit-title {
+        gap: 7px;
+    }
+
+    .edit-unit-title h1 {
+        font-size: 21px;
+    }
+
+    .edit-unit-header p {
+        font-size: 12px;
+    }
+
+    .edit-unit-form {
+        gap: 14px;
+    }
+
+    .edit-unit-section {
+        padding: 17px;
+        border-radius: 12px;
+    }
+
+    .section-heading {
+        margin-bottom: 16px;
+    }
+
+    .section-heading h2 {
+        font-size: 16px;
+    }
+
+    .section-heading p {
+        font-size: 12px;
+    }
+
+    .form-grid {
+        gap: 14px;
+    }
+
+    .form-field input,
+    .form-field select {
+        min-height: 40px;
+        font-size: 13px;
+    }
+
+    .edit-unit-actions {
+        flex-direction: column-reverse;
+        width: 100%;
+    }
+
+    .edit-unit-actions .btn {
+        width: 100%;
+    }
+
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .edit-unit-page .back-button,
+    .form-field input,
+    .form-field select,
+    .checkbox-card,
+    .edit-unit-page .btn {
+        transition: none;
+    }
+
+}

@@ -1,0 +1,582 @@
+.organization-purchase-card {
+    margin-top: 22px;
+    min-width: 0;
+}
+
+.purchase-history-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.purchase-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.purchase-heading svg {
+    color: var(--primary-color, #4f46e5);
+}
+
+.purchase-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.purchase-subtitle {
+    margin: 7px 0 0;
+    color: #777;
+    font-size: 13px;
+}
+
+.purchase-refresh-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid #dedee5;
+    border-radius: 8px;
+    background: #fff;
+    color: #444;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.purchase-refresh-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.purchase-loading,
+.purchase-empty {
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #777;
+    text-align: center;
+}
+
+.purchase-empty strong {
+    color: #333;
+    font-size: 14px;
+}
+
+.purchase-empty span {
+    max-width: 420px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.purchase-empty svg {
+    color: #999;
+}
+
+.purchase-error {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 15px;
+    border-radius: 8px;
+    background: #fff3f2;
+    color: #b42318;
+    font-size: 13px;
+}
+
+.purchase-error button {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: #b42318;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.purchase-summary {
+    display: flex;
+    gap: 12px;
+    margin: 18px 0;
+}
+
+.purchase-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 16px;
+    border: 1px solid #ececf1;
+    border-radius: 9px;
+    min-width: 145px;
+}
+
+.purchase-summary span {
+    color: #777;
+    font-size: 12px;
+}
+
+.purchase-summary strong {
+    color: #222;
+    font-size: 19px;
+}
+
+.purchase-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.purchase-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+.purchase-table th {
+    padding: 13px 12px;
+    background: #f8f8fa;
+    color: #666;
+    font-size: 11px;
+    font-weight: 650;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+}
+
+.purchase-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid #eeeeF2;
+    color: #444;
+    vertical-align: middle;
+}
+
+.purchase-table tbody tr:hover {
+    background: #fafafd;
+}
+
+.purchase-id {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    color: #444;
+}
+
+.purchase-amount {
+    font-weight: 650;
+    color: #222 !important;
+}
+
+.purchase-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.purchase-status-success {
+    background: #e8f7ee;
+    color: #168044;
+}
+
+.purchase-status-pending {
+    background: #fff5df;
+    color: #996500;
+}
+
+.purchase-status-failed {
+    background: #ffebeb;
+    color: #c53030;
+}
+
+.purchase-status-default {
+    background: #f0f0f2;
+    color: #666;
+}
+
+.purchase-transaction-id {
+    display: inline-block;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.purchase-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    color: #777;
+    font-size: 13px;
+}
+
+.purchase-pagination > div {
+    display: flex;
+    gap: 7px;
+}
+
+.purchase-pagination button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #dedee5;
+    border-radius: 7px;
+    background: #fff;
+    color: #444;
+    cursor: pointer;
+}
+
+.purchase-pagination button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.purchase-spin {
+    animation: purchase-spin-animation 1s linear infinite;
+}
+
+@keyframes purchase-spin-animation {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 768px) {
+    .purchase-history-header {
+        flex-direction: column;
+    }
+
+    .purchase-refresh-button {
+        align-self: flex-start;
+    }
+
+    .purchase-table {
+        min-width: 900px;
+    }
+}
+
+
+.org-purchase-history {
+    width: 100%;
+    margin-top: 24px;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e5eaf0;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.org-purchase-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+.org-purchase-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #243b53;
+}
+
+.org-purchase-title h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.org-purchase-header p {
+    margin: 7px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.org-purchase-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.org-purchase-export,
+.org-purchase-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid #dbe3ec;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.org-purchase-export.csv:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+.org-purchase-export.excel {
+    color: #166534;
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.org-purchase-export.excel:hover {
+    background: #dcfce7;
+    border-color: #86efac;
+}
+
+.org-purchase-refresh:hover {
+    background: #f1f5f9;
+}
+
+.org-purchase-export:disabled,
+.org-purchase-refresh:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.org-purchase-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(150px, 220px));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.org-purchase-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid #e5eaf0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.org-purchase-summary span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.org-purchase-summary strong {
+    color: #1e293b;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.org-purchase-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.org-purchase-table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.org-purchase-table th {
+    padding: 13px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.org-purchase-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid #edf1f5;
+    color: #334155;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.org-purchase-table tbody tr:hover {
+    background: #fafcff;
+}
+
+.org-purchase-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.org-purchase-status.paid {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.org-purchase-status.pending {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.org-purchase-status.failed {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.org-purchase-status.unknown {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.org-purchase-id {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.org-purchase-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.org-purchase-pagination > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.org-purchase-pagination button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #dbe3ec;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+}
+
+.org-purchase-pagination button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.org-purchase-state {
+    display: flex;
+    min-height: 180px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    color: #94a3b8;
+    text-align: center;
+}
+
+.org-purchase-state h3 {
+    margin: 0;
+    color: #334155;
+    font-size: 15px;
+}
+
+.org-purchase-state p {
+    margin: 0;
+    font-size: 13px;
+}
+
+.org-purchase-error {
+    margin-bottom: 15px;
+    padding: 12px 14px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13px;
+}
+
+.org-purchase-exporting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    color: #475569;
+    font-size: 12px;
+}
+
+.org-purchase-spin {
+    animation: orgPurchaseSpin 1s linear infinite;
+}
+
+@keyframes orgPurchaseSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 760px) {
+    .org-purchase-history {
+        padding: 16px;
+    }
+
+    .org-purchase-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .org-purchase-actions {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .org-purchase-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .org-purchase-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 420px) {
+    .org-purchase-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .org-purchase-export {
+        padding: 8px;
+        font-size: 12px;
+    }
+
+    .org-purchase-refresh {
+        grid-column: span 2;
+    }
+}

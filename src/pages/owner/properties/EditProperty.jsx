@@ -1,200 +1,466 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+
+import {
+    useEffect,
+    useState,
+} from "react";
+
+import {
+    useNavigate,
+    useParams,
+} from "react-router-dom";
+
+import {
+    ArrowLeft,
+    Building2,
+    Save,
+    Loader2,
+} from "lucide-react";
+
 import {
     getPropertyById,
-    updateProperty
+    updateProperty,
 } from "../../../services/propertyService";
+
 import "./EditProperty.css";
 
+
 const EditProperty = () => {
+
     const navigate = useNavigate();
+
     const { id } = useParams();
 
-    const [formData, setFormData] = useState({
-        propertyName: "",
-        description: "",
-        propertyType: "",
-        addressLine1: "",
-        addressLine2: "",
-        city: "",
-        state: "",
-        country: "",
-        postalCode: "",
-        monthlyRent: "",
-        securityDeposit: "",
-        maintenanceCharge: "",
-        bedrooms: "",
-        bathrooms: "",
-        area: "",
-        parkingAvailable: false,
-        balconyAvailable: false
-    });
+    const [formData, setFormData] =
+        useState({
+            propertyName: "",
+            description: "",
+            propertyType: "",
+            addressLine1: "",
+            addressLine2: "",
+            city: "",
+            state: "",
+            country: "",
+            postalCode: "",
+        });
 
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [loading, setLoading] =
+        useState(true);
 
-    useEffect(() => {
-        loadProperty();
-    }, [id]);
+    const [saving, setSaving] =
+        useState(false);
+
+    const [error, setError] =
+        useState("");
+
+    const [fieldErrors, setFieldErrors] =
+        useState({});
+
+
+    /*
+     * =========================================================
+     * LOAD PROPERTY
+     * =========================================================
+     */
 
     const loadProperty = async () => {
+
         try {
+
             setLoading(true);
             setError("");
 
-            const response = await getPropertyById(id);
-            const property = response?.data ?? response;
+            const property =
+                await getPropertyById(id);
+
+            if (!property?.id) {
+
+                throw new Error(
+                    "Invalid property response received from server."
+                );
+            }
 
             setFormData({
-                propertyName: property?.propertyName ?? "",
-                description: property?.description ?? "",
-                propertyType: property?.propertyType ?? "",
-                addressLine1: property?.addressLine1 ?? "",
-                addressLine2: property?.addressLine2 ?? "",
-                city: property?.city ?? "",
-                state: property?.state ?? "",
-                country: property?.country ?? "",
-                postalCode: property?.postalCode ?? "",
-                monthlyRent: property?.monthlyRent ?? "",
-                securityDeposit: property?.securityDeposit ?? "",
-                maintenanceCharge: property?.maintenanceCharge ?? "",
-                bedrooms: property?.bedrooms ?? "",
-                bathrooms: property?.bathrooms ?? "",
-                area: property?.area ?? "",
-                parkingAvailable: property?.parkingAvailable ?? false,
-                balconyAvailable: property?.balconyAvailable ?? false
+                propertyName:
+                    property.propertyName ?? "",
+
+                description:
+                    property.description ?? "",
+
+                propertyType:
+                    property.propertyType ?? "",
+
+                addressLine1:
+                    property.addressLine1 ?? "",
+
+                addressLine2:
+                    property.addressLine2 ?? "",
+
+                city:
+                    property.city ?? "",
+
+                state:
+                    property.state ?? "",
+
+                country:
+                    property.country ?? "",
+
+                postalCode:
+                    property.postalCode ?? "",
             });
+
         } catch (err) {
-            console.error("Failed to load property:", err);
+
+            console.error(
+                "Failed to load property:",
+                err
+            );
 
             setError(
                 err?.response?.data?.message ||
-                "Unable to load property. Please try again."
+                err?.message ||
+                "Unable to load property."
             );
+
         } finally {
+
             setLoading(false);
         }
     };
 
-    const handleChange = (event) => {
-        const { name, value, type, checked } = event.target;
 
-        setFormData((previous) => ({
-            ...previous,
-            [name]: type === "checkbox" ? checked : value
-        }));
+    useEffect(() => {
+
+        if (
+            !id ||
+            id === "undefined"
+        ) {
+            setError(
+                "Invalid property ID."
+            );
+
+            setLoading(false);
+            return;
+        }
+
+        loadProperty();
+
+    }, [id]);
+
+
+    /*
+     * =========================================================
+     * CHANGE
+     * =========================================================
+     */
+
+    const handleChange = (
+        event
+    ) => {
+
+        const {
+            name,
+            value,
+        } = event.target;
+
+        setFormData(
+            (previous) => ({
+                ...previous,
+                [name]: value,
+            })
+        );
+
+        setFieldErrors(
+            (previous) => ({
+                ...previous,
+                [name]: "",
+            })
+        );
+
+        setError("");
     };
 
-    const handleSubmit = async (event) => {
+
+    /*
+     * =========================================================
+     * VALIDATION
+     * =========================================================
+     */
+
+    const validateForm = () => {
+
+        const errors = {};
+
+        if (
+            !formData.propertyName.trim()
+        ) {
+            errors.propertyName =
+                "Property name is required.";
+        }
+
+        if (!formData.propertyType) {
+            errors.propertyType =
+                "Property type is required.";
+        }
+
+        if (
+            !formData.addressLine1.trim()
+        ) {
+            errors.addressLine1 =
+                "Address Line 1 is required.";
+        }
+
+        if (!formData.city.trim()) {
+            errors.city =
+                "City is required.";
+        }
+
+        if (!formData.state.trim()) {
+            errors.state =
+                "State is required.";
+        }
+
+        if (!formData.country.trim()) {
+            errors.country =
+                "Country is required.";
+        }
+
+        if (
+            !/^[0-9]{6}$/.test(
+                formData.postalCode.trim()
+            )
+        ) {
+            errors.postalCode =
+                "Postal code must contain exactly 6 digits.";
+        }
+
+        setFieldErrors(errors);
+
+        return (
+            Object.keys(errors).length === 0
+        );
+    };
+
+
+    /*
+     * =========================================================
+     * SUBMIT
+     * =========================================================
+     */
+
+    const handleSubmit = async (
+        event
+    ) => {
+
         event.preventDefault();
 
-        try {
-            setSaving(true);
-            setError("");
-            setSuccess("");
+        setError("");
 
-            const propertyData = {
-                propertyName: formData.propertyName,
-                description: formData.description,
-                propertyType: formData.propertyType,
-                addressLine1: formData.addressLine1,
-                addressLine2: formData.addressLine2,
-                city: formData.city,
-                state: formData.state,
-                country: formData.country,
-                postalCode: formData.postalCode,
-                monthlyRent: formData.monthlyRent,
-                securityDeposit: formData.securityDeposit,
-                maintenanceCharge: formData.maintenanceCharge,
-                bedrooms: formData.bedrooms,
-                bathrooms: formData.bathrooms,
-                area: formData.area,
-                parkingAvailable: formData.parkingAvailable,
-                balconyAvailable: formData.balconyAvailable
+        if (!validateForm()) {
+            return;
+        }
+
+        try {
+
+            setSaving(true);
+
+            const payload = {
+                propertyName:
+                    formData.propertyName.trim(),
+
+                description:
+                    formData.description.trim(),
+
+                propertyType:
+                    formData.propertyType,
+
+                addressLine1:
+                    formData.addressLine1.trim(),
+
+                addressLine2:
+                    formData.addressLine2.trim(),
+
+                city:
+                    formData.city.trim(),
+
+                state:
+                    formData.state.trim(),
+
+                country:
+                    formData.country.trim(),
+
+                postalCode:
+                    formData.postalCode.trim(),
             };
 
-            await updateProperty(id, propertyData);
+            const property =
+                await updateProperty(
+                    id,
+                    payload
+                );
 
-            setSuccess("Property updated successfully.");
+            if (!property?.id) {
+                throw new Error(
+                    "Invalid property response received from server."
+                );
+            }
 
-            setTimeout(() => {
-                navigate(`/properties/${id}`);
-            }, 800);
+            navigate(
+                `/properties/${id}`,
+                {
+                    replace: true,
+                }
+            );
 
         } catch (err) {
-            console.error("Failed to update property:", err);
+
+            console.error(
+                "Failed to update property:",
+                err
+            );
 
             setError(
                 err?.response?.data?.message ||
-                "Unable to update property. Please try again."
+                err?.message ||
+                "Unable to update property."
             );
+
         } finally {
+
             setSaving(false);
         }
     };
 
+
+    /*
+     * =========================================================
+     * LOADING
+     * =========================================================
+     */
+
     if (loading) {
+
         return (
             <section className="edit-property-page">
+
                 <div className="edit-property-loading">
                     Loading property...
                 </div>
+
             </section>
         );
     }
 
-    if (error && !formData.propertyName) {
+
+    /*
+     * =========================================================
+     * ERROR
+     * =========================================================
+     */
+
+    if (
+        error &&
+        !formData.propertyName
+    ) {
+
         return (
             <section className="edit-property-page">
+
                 <div className="edit-property-error">
-                    <h2>Unable to load property</h2>
-                    <p>{error}</p>
+
+                    <h2>
+                        Unable to load property
+                    </h2>
+
+                    <p>
+                        {error}
+                    </p>
 
                     <button
                         type="button"
                         className="btn btn-primary"
-                        onClick={loadProperty}
+                        onClick={
+                            loadProperty
+                        }
                     >
                         Try Again
                     </button>
+
                 </div>
+
             </section>
         );
     }
+
 
     return (
         <section className="edit-property-page">
 
             <div className="edit-property-header">
+
                 <div>
-                    <h1>Edit Property</h1>
-                    <p>Update your property information</p>
+
+                    <button
+                        type="button"
+                        className="edit-property-back"
+                        onClick={() =>
+                            navigate(
+                                `/properties/${id}`
+                            )
+                        }
+                    >
+                        <ArrowLeft size={18} />
+                        Back to Property
+                    </button>
+
+                    <div className="edit-property-title">
+
+                        <div className="edit-property-icon">
+                            <Building2
+                                size={23}
+                            />
+                        </div>
+
+                        <div>
+                            <h1>
+                                Edit Property
+                            </h1>
+
+                            <p>
+                                Update property information.
+                            </p>
+                        </div>
+
+                    </div>
+
                 </div>
 
-                <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => navigate("/properties")}
-                >
-                    ← Back to Properties
-                </button>
             </div>
+
+
+            {error && (
+                <div className="edit-property-inline-error">
+                    {error}
+                </div>
+            )}
+
 
             <form
                 className="edit-property-form"
                 onSubmit={handleSubmit}
             >
 
-                {/* Basic Information */}
+                {/* BASIC */}
 
                 <div className="form-section">
-                    <h2>Basic Information</h2>
+
+                    <h2>
+                        Basic Information
+                    </h2>
 
                     <div className="form-grid">
 
                         <div className="form-group full-width">
+
                             <label htmlFor="propertyName">
                                 Property Name *
                             </label>
@@ -203,13 +469,27 @@ const EditProperty = () => {
                                 id="propertyName"
                                 name="propertyName"
                                 type="text"
-                                value={formData.propertyName}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.propertyName
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.propertyName && (
+                                <small>
+                                    {
+                                        fieldErrors.propertyName
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
+
                         <div className="form-group full-width">
+
                             <label htmlFor="description">
                                 Description
                             </label>
@@ -217,13 +497,20 @@ const EditProperty = () => {
                             <textarea
                                 id="description"
                                 name="description"
-                                value={formData.description}
-                                onChange={handleChange}
+                                value={
+                                    formData.description
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 rows="4"
                             />
+
                         </div>
 
+
                         <div className="form-group">
+
                             <label htmlFor="propertyType">
                                 Property Type *
                             </label>
@@ -231,35 +518,79 @@ const EditProperty = () => {
                             <select
                                 id="propertyType"
                                 name="propertyType"
-                                value={formData.propertyType}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.propertyType
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             >
+
                                 <option value="">
                                     Select property type
                                 </option>
-                                <option value="APARTMENT">Apartment</option>
-                                <option value="FLAT">Flat</option>
-                                <option value="VILLA">Villa</option>
-                                <option value="HOUSE">House</option>
-                                <option value="OFFICE">Office</option>
-                                <option value="SHOP">Shop</option>
-                                <option value="WAREHOUSE">Warehouse</option>
-                                <option value="PG">PG</option>
+
+                                <option value="APARTMENT">
+                                    Apartment
+                                </option>
+
+                                <option value="FLAT">
+                                    Flat
+                                </option>
+
+                                <option value="VILLA">
+                                    Villa
+                                </option>
+
+                                <option value="HOUSE">
+                                    House
+                                </option>
+
+                                <option value="OFFICE">
+                                    Office
+                                </option>
+
+                                <option value="SHOP">
+                                    Shop
+                                </option>
+
+                                <option value="WAREHOUSE">
+                                    Warehouse
+                                </option>
+
+                                <option value="PG">
+                                    PG
+                                </option>
+
                             </select>
+
+                            {fieldErrors.propertyType && (
+                                <small>
+                                    {
+                                        fieldErrors.propertyType
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
                     </div>
+
                 </div>
 
-                {/* Address */}
+
+                {/* ADDRESS */}
 
                 <div className="form-section">
-                    <h2>Address</h2>
+
+                    <h2>
+                        Address
+                    </h2>
 
                     <div className="form-grid">
 
                         <div className="form-group full-width">
+
                             <label htmlFor="addressLine1">
                                 Address Line 1 *
                             </label>
@@ -267,14 +598,27 @@ const EditProperty = () => {
                             <input
                                 id="addressLine1"
                                 name="addressLine1"
-                                type="text"
-                                value={formData.addressLine1}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.addressLine1
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.addressLine1 && (
+                                <small>
+                                    {
+                                        fieldErrors.addressLine1
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
+
                         <div className="form-group full-width">
+
                             <label htmlFor="addressLine2">
                                 Address Line 2
                             </label>
@@ -282,52 +626,103 @@ const EditProperty = () => {
                             <input
                                 id="addressLine2"
                                 name="addressLine2"
-                                type="text"
-                                value={formData.addressLine2}
-                                onChange={handleChange}
+                                value={
+                                    formData.addressLine2
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
                         </div>
 
+
                         <div className="form-group">
-                            <label htmlFor="city">City *</label>
+
+                            <label htmlFor="city">
+                                City *
+                            </label>
 
                             <input
                                 id="city"
                                 name="city"
-                                type="text"
-                                value={formData.city}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.city
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.city && (
+                                <small>
+                                    {
+                                        fieldErrors.city
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
+
                         <div className="form-group">
-                            <label htmlFor="state">State *</label>
+
+                            <label htmlFor="state">
+                                State *
+                            </label>
 
                             <input
                                 id="state"
                                 name="state"
-                                type="text"
-                                value={formData.state}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.state
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.state && (
+                                <small>
+                                    {
+                                        fieldErrors.state
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
+
                         <div className="form-group">
-                            <label htmlFor="country">Country *</label>
+
+                            <label htmlFor="country">
+                                Country *
+                            </label>
 
                             <input
                                 id="country"
                                 name="country"
-                                type="text"
-                                value={formData.country}
-                                onChange={handleChange}
-                                required
+                                value={
+                                    formData.country
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.country && (
+                                <small>
+                                    {
+                                        fieldErrors.country
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
+
                         <div className="form-group">
+
                             <label htmlFor="postalCode">
                                 Postal Code *
                             </label>
@@ -335,174 +730,43 @@ const EditProperty = () => {
                             <input
                                 id="postalCode"
                                 name="postalCode"
-                                type="text"
-                                value={formData.postalCode}
-                                onChange={handleChange}
-                                required
+                                inputMode="numeric"
+                                maxLength="6"
+                                value={
+                                    formData.postalCode
+                                }
+                                onChange={
+                                    handleChange
+                                }
                             />
+
+                            {fieldErrors.postalCode && (
+                                <small>
+                                    {
+                                        fieldErrors.postalCode
+                                    }
+                                </small>
+                            )}
+
                         </div>
 
                     </div>
+
                 </div>
 
-                {/* Rental Information */}
 
-                <div className="form-section">
-                    <h2>Rental Information</h2>
+                {/* FOOTER */}
 
-                    <div className="form-grid">
-
-                        <div className="form-group">
-                            <label htmlFor="monthlyRent">
-                                Monthly Rent *
-                            </label>
-
-                            <input
-                                id="monthlyRent"
-                                name="monthlyRent"
-                                type="number"
-                                min="0"
-                                value={formData.monthlyRent}
-                                onChange={handleChange}
-                                required
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="securityDeposit">
-                                Security Deposit *
-                            </label>
-
-                            <input
-                                id="securityDeposit"
-                                name="securityDeposit"
-                                type="number"
-                                min="0"
-                                value={formData.securityDeposit}
-                                onChange={handleChange}
-                                required
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="maintenanceCharge">
-                                Maintenance Charge
-                            </label>
-
-                            <input
-                                id="maintenanceCharge"
-                                name="maintenanceCharge"
-                                type="number"
-                                min="0"
-                                value={formData.maintenanceCharge}
-                                onChange={handleChange}
-                            />
-                        </div>
-
-                    </div>
-                </div>
-
-                {/* Property Details */}
-
-                <div className="form-section">
-                    <h2>Property Details</h2>
-
-                    <div className="form-grid">
-
-                        <div className="form-group">
-                            <label htmlFor="bedrooms">
-                                Bedrooms
-                            </label>
-
-                            <input
-                                id="bedrooms"
-                                name="bedrooms"
-                                type="number"
-                                min="0"
-                                value={formData.bedrooms}
-                                onChange={handleChange}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="bathrooms">
-                                Bathrooms
-                            </label>
-
-                            <input
-                                id="bathrooms"
-                                name="bathrooms"
-                                type="number"
-                                min="0"
-                                value={formData.bathrooms}
-                                onChange={handleChange}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="area">
-                                Area (sq.ft)
-                            </label>
-
-                            <input
-                                id="area"
-                                name="area"
-                                type="number"
-                                min="0"
-                                value={formData.area}
-                                onChange={handleChange}
-                            />
-                        </div>
-
-                    </div>
-
-                    <div className="checkbox-group">
-
-                        <label className="checkbox-label">
-                            <input
-                                type="checkbox"
-                                name="parkingAvailable"
-                                checked={formData.parkingAvailable}
-                                onChange={handleChange}
-                            />
-                            Parking Available
-                        </label>
-
-                        <label className="checkbox-label">
-                            <input
-                                type="checkbox"
-                                name="balconyAvailable"
-                                checked={formData.balconyAvailable}
-                                onChange={handleChange}
-                            />
-                            Balcony Available
-                        </label>
-
-                    </div>
-                </div>
-
-                {/* Messages */}
-
-                {error && (
-                    <div className="form-error">
-                        {error}
-                    </div>
-                )}
-
-                {success && (
-                    <div className="form-success">
-                        {success}
-                    </div>
-                )}
-
-                {/* Actions */}
-
-                <div className="form-actions">
+                <div className="edit-property-footer">
 
                     <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => navigate("/properties")}
+                        onClick={() =>
+                            navigate(
+                                `/properties/${id}`
+                            )
+                        }
                         disabled={saving}
                     >
                         Cancel
@@ -513,7 +777,20 @@ const EditProperty = () => {
                         className="btn btn-primary"
                         disabled={saving}
                     >
-                        {saving ? "Updating..." : "Update Property"}
+                        {saving ? (
+                            <>
+                                <Loader2
+                                    size={17}
+                                    className="edit-property-spinner"
+                                />
+                                Saving...
+                            </>
+                        ) : (
+                            <>
+                                <Save size={17} />
+                                Save Changes
+                            </>
+                        )}
                     </button>
 
                 </div>
@@ -524,4 +801,6 @@ const EditProperty = () => {
     );
 };
 
+
 export default EditProperty;
+
