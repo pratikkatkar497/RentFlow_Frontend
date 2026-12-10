@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import {
     Activity,
     AlertCircle,
@@ -59,7 +66,7 @@ const formatDate = (value) => {
 const formatMonth = (value) => {
     if (!value) return "";
 
-    const [year, month] = value.split("-").map(Number);
+    const [year, month] = String(value).split("-").map(Number);
     if (!year || !month) return value;
 
     return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
@@ -94,16 +101,31 @@ const getDateRange = (range) => {
 };
 
 const getList = (response) => {
-    if (Array.isArray(response)) return response;
-    if (Array.isArray(response?.data)) return response.data;
-    if (Array.isArray(response?.data?.data)) return response.data.data;
+    let data = response?.data ?? response;
+
+    if (data?.success === false) {
+        throw new Error(data.message || "Unable to load organizations.");
+    }
+
+    if (data?.data !== undefined) data = data.data;
+
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.content)) return data.content;
+    if (Array.isArray(data?.items)) return data.items;
+
     return [];
 };
 
 const normalizeReport = (response) => {
-    const payload = response?.data?.data ?? response?.data ?? response;
+    let payload = response?.data ?? response;
 
-    if (!payload || typeof payload !== "object") {
+    if (payload?.success === false) {
+        throw new Error(payload.message || "Unable to load reports.");
+    }
+
+    if (payload?.data !== undefined) payload = payload.data;
+
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error("The reports API returned an invalid response.");
     }
 
@@ -119,8 +141,12 @@ const normalizeReport = (response) => {
         subscriptionsByStatus: payload.subscriptionsByStatus || {},
         subscriptionsByPlan: payload.subscriptionsByPlan || {},
         monthlyOrganizationRegistrations:
-            payload.monthlyOrganizationRegistrations || [],
-        monthlyOwnerRegistrations: payload.monthlyOwnerRegistrations || [],
+            Array.isArray(payload.monthlyOrganizationRegistrations)
+                ? payload.monthlyOrganizationRegistrations
+                : [],
+        monthlyOwnerRegistrations: Array.isArray(payload.monthlyOwnerRegistrations)
+            ? payload.monthlyOwnerRegistrations
+            : [],
         startDate: payload.startDate,
         endDate: payload.endDate,
     };
@@ -139,35 +165,16 @@ const getOrganizationStatus = (organization) => {
     return "UNKNOWN";
 };
 
-const StatCard = ({
-    icon: Icon,
-    label,
-    value,
-    detail,
-    tone,
-    trend,
-}) => (
+const StatCard = ({ icon: Icon, label, value, detail, tone }) => (
     <article className="report-kpi-card">
         <div className={`report-kpi-icon ${tone}`}>
             <Icon size={21} strokeWidth={2} />
         </div>
-
         <div className="report-kpi-main">
             <span className="report-kpi-label">{label}</span>
             <strong className="report-kpi-value">{formatNumber(value)}</strong>
             <span className="report-kpi-detail">{detail}</span>
         </div>
-
-        {trend && (
-            <span className={`report-kpi-trend ${trend.tone || "neutral"}`}>
-                {trend.direction === "down" ? (
-                    <ArrowDownRight size={14} />
-                ) : (
-                    <ArrowUpRight size={14} />
-                )}
-                {trend.label}
-            </span>
-        )}
     </article>
 );
 
@@ -196,9 +203,7 @@ const EmptyState = ({ message }) => (
 const GrowthChart = ({ data }) => {
     const maxValue = Math.max(
         1,
-        ...data.map((item) =>
-            Math.max(item.organizations, item.owners)
-        )
+        ...data.map((item) => Math.max(item.organizations, item.owners))
     );
 
     if (!data.length) {
@@ -208,8 +213,8 @@ const GrowthChart = ({ data }) => {
     return (
         <div className="report-growth-chart">
             <div className="report-chart-y-labels" aria-hidden="true">
-                <span>{maxValue}</span>
-                <span>{Math.round(maxValue / 2)}</span>
+                <span>{formatNumber(maxValue)}</span>
+                <span>{formatNumber(Math.round(maxValue / 2))}</span>
                 <span>0</span>
             </div>
 
@@ -242,9 +247,7 @@ const GrowthChart = ({ data }) => {
                                     }}
                                     title={`${item.owners} owners`}
                                 >
-                                    {item.owners > 0 && (
-                                        <span>{item.owners}</span>
-                                    )}
+                                    {item.owners > 0 && <span>{item.owners}</span>}
                                 </div>
                             </div>
                             <span className="report-growth-label">
@@ -330,7 +333,11 @@ const SubscriptionStatusChart = ({ report }) => {
                 </span>
             </div>
 
-            <div className="report-stacked-track" aria-label="Subscription status distribution">
+            <div
+                className="report-stacked-track"
+                role="img"
+                aria-label="Subscription status distribution"
+            >
                 {SUBSCRIPTION_STATUSES.map((item) => {
                     const count = Number(values[item.key] || 0);
                     const percentage = total ? (count / total) * 100 : 0;
@@ -391,7 +398,14 @@ const PlanDistribution = ({ plans }) => {
                             <span className="report-plan-name">{name}</span>
                             <strong>{formatNumber(count)}</strong>
                         </div>
-                        <div className="report-plan-track">
+                        <div
+                            className="report-plan-track"
+                            role="progressbar"
+                            aria-valuenow={percentage}
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-label={`${name} subscription share`}
+                        >
                             <div
                                 className="report-plan-fill"
                                 style={{ width: `${percentage}%` }}
@@ -415,61 +429,86 @@ const Reports = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
-    const loadReports = useCallback(async (refresh = false, selectedRange = range) => {
-        refresh ? setRefreshing(true) : setLoading(true);
-        setError("");
+    const mountedRef = useRef(false);
+    const requestIdRef = useRef(0);
 
-        const dates = getDateRange(selectedRange);
+    useEffect(() => {
+        mountedRef.current = true;
 
-        try {
-            const [reportResult, organizationsResult] = await Promise.allSettled([
-                api.get("/admin/reports", { params: dates }),
-                getOrganizations(),
-            ]);
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+        };
+    }, []);
 
-            if (reportResult.status === "rejected") {
-                throw reportResult.reason;
+    const loadReports = useCallback(
+        async (refresh = false, selectedRange = range) => {
+            const requestId = ++requestIdRef.current;
+
+            if (refresh) {
+                setRefreshing(true);
+            } else {
+                setLoading(true);
             }
 
-            const response = reportResult.value;
+            setError("");
 
-            if (response?.data?.success === false) {
-                throw new Error(
-                    response.data.message || "Unable to load reports."
-                );
-            }
+            const dates = getDateRange(selectedRange);
 
-            setReport(normalizeReport(response));
+            try {
+                const [reportResult, organizationsResult] =
+                    await Promise.allSettled([
+                        api.get("/admin/reports", { params: dates }),
+                        getOrganizations(),
+                    ]);
 
-            if (organizationsResult.status === "fulfilled") {
-                const organizationResponse = organizationsResult.value;
-
-                if (organizationResponse?.success === false) {
-                    setOrganizations([]);
-                } else {
-                    setOrganizations(getList(organizationResponse));
+                if (!mountedRef.current || requestId !== requestIdRef.current) {
+                    return;
                 }
-            } else {
-                // The aggregated report still works if the registration list fails.
-                setOrganizations([]);
+
+                if (reportResult.status === "rejected") {
+                    throw reportResult.reason;
+                }
+
+                const normalizedReport = normalizeReport(reportResult.value);
+                setReport(normalizedReport);
+
+                if (organizationsResult.status === "fulfilled") {
+                    try {
+                        setOrganizations(getList(organizationsResult.value));
+                    } catch {
+                        setOrganizations([]);
+                    }
+                } else {
+                    // The aggregated report remains useful if this secondary
+                    // organization-list request fails.
+                    setOrganizations([]);
+                }
+            } catch (err) {
+                if (!mountedRef.current || requestId !== requestIdRef.current) {
+                    return;
+                }
+
+                if (err?.response?.status === 401) {
+                    setError("Your session has expired. Please log in again.");
+                } else if (err?.response?.status === 403) {
+                    setError("You do not have permission to view these reports.");
+                } else {
+                    setError(
+                        err?.response?.data?.message ||
+                            err?.message ||
+                            "Unable to load platform reports."
+                    );
+                }
+            } finally {
+                if (mountedRef.current && requestId === requestIdRef.current) {
+                    setLoading(false);
+                    setRefreshing(false);
+                }
             }
-        } catch (err) {
-            if (err?.response?.status === 401) {
-                setError("Your session has expired. Please log in again.");
-            } else if (err?.response?.status === 403) {
-                setError("You do not have permission to view these reports.");
-            } else {
-                setError(
-                    err?.response?.data?.message ||
-                    err?.message ||
-                    "Unable to load platform reports."
-                );
-            }
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    }, [range]);
+        },
+        [range]
+    );
 
     useEffect(() => {
         loadReports(false, range);
@@ -496,6 +535,7 @@ const Reports = () => {
         ]);
 
         return [...months]
+            .filter(Boolean)
             .sort()
             .map((month) => ({
                 month,
@@ -514,9 +554,11 @@ const Reports = () => {
 
         return organizations
             .filter((organization) => {
-                if (!organization.createdAt) return false;
+                if (!organization?.createdAt) return false;
+
                 const date = new Date(organization.createdAt);
                 if (Number.isNaN(date.getTime())) return false;
+
                 return (!start || date >= start) && (!end || date <= end);
             })
             .sort(
@@ -600,10 +642,12 @@ const Reports = () => {
         document.body.appendChild(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(url);
+
+        // Revoke after the browser has had a chance to start the download.
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
-    if (loading) {
+    if (loading && !report) {
         return (
             <main className="reports-page">
                 <div className="report-loading-screen">
@@ -617,17 +661,18 @@ const Reports = () => {
         );
     }
 
-    if (error || !report) {
+    if (error && !report) {
         return (
             <main className="reports-page">
                 <div className="report-error-card">
                     <span><AlertCircle size={24} /></span>
                     <h2>Reports couldn’t be loaded</h2>
-                    <p>{error || "No report data was returned by the server."}</p>
+                    <p>{error}</p>
                     <button
                         type="button"
                         className="report-button primary"
                         onClick={() => loadReports(true)}
+                        disabled={refreshing}
                     >
                         <RefreshCw size={16} /> Try again
                     </button>
@@ -635,6 +680,8 @@ const Reports = () => {
             </main>
         );
     }
+
+    if (!report) return null;
 
     return (
         <main className="reports-page">
@@ -690,10 +737,22 @@ const Reports = () => {
                 </div>
             </header>
 
+            {error && (
+                <div className="report-inline-error" role="alert">
+                    <AlertCircle size={17} />
+                    <span>{error} Showing the last successfully loaded report.</span>
+                    <button type="button" onClick={() => loadReports(true)}>
+                        Retry
+                    </button>
+                </div>
+            )}
+
             <div className="report-period-strip">
                 <CalendarDays size={15} />
                 <span>Reporting period</span>
-                <strong>{formatDate(report.startDate)} – {formatDate(report.endDate)}</strong>
+                <strong>
+                    {formatDate(report.startDate)} – {formatDate(report.endDate)}
+                </strong>
                 <span className="report-period-separator">·</span>
                 <span>Based on server-side report metrics</span>
             </div>
@@ -747,9 +806,7 @@ const Reports = () => {
 
                     <div className="report-chart-footnote">
                         <Clock3 size={14} />
-                        <span>
-                            Monthly totals returned by the reporting API.
-                        </span>
+                        <span>Monthly totals returned by the reporting API.</span>
                     </div>
                 </article>
 
@@ -834,7 +891,9 @@ const Reports = () => {
                                                 {organization.slug || "—"}
                                             </td>
                                             <td>
-                                                <span className={`report-status-pill ${status.toLowerCase()}`}>
+                                                <span
+                                                    className={`report-status-pill ${status.toLowerCase()}`}
+                                                >
                                                     <i />
                                                     {status}
                                                 </span>
@@ -853,7 +912,7 @@ const Reports = () => {
                 <span><ShieldAlert size={14} /> Super Admin analytics</span>
                 <span>
                     <span className="report-live-dot" />
-                    Report data loaded successfully
+                    {refreshing ? "Refreshing report data…" : "Report data loaded successfully"}
                 </span>
             </footer>
         </main>

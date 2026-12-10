@@ -1,5 +1,24 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleDollarSign,
+  Crown,
+  Edit3,
+  Layers3,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import api from "../../../services/api";
 import "./SubscriptionPlans.css";
 
@@ -13,9 +32,22 @@ const EMPTY_FORM = {
   maxUsers: "",
 };
 
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
+
 function getResponseData(response) {
-  // Supports the backend ApiResponse wrapper.
-  return response?.data?.data ?? response?.data;
+  const payload = response?.data ?? response;
+
+  if (payload?.success === false) {
+    throw new Error(payload.message || "Unable to load subscription plans.");
+  }
+
+  const data = payload?.data ?? payload;
+
+  if (data?.success === false) {
+    throw new Error(data.message || "Unable to load subscription plans.");
+  }
+
+  return data?.data ?? data;
 }
 
 function getErrorMessage(error) {
@@ -32,44 +64,217 @@ function isFreePlan(plan) {
 }
 
 function formatPrice(price) {
-  return Number(price || 0).toLocaleString("en-IN", {
+  const amount = Number(price);
+
+  if (!Number.isFinite(amount)) return "—";
+
+  return amount.toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
 }
 
-export default function Subscription() {
-  const [plans, setPlans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [actionId, setActionId] = useState(null);
-  const [editingPlan, setEditingPlan] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [notice, setNotice] = useState(null);
-
-  const showNotice = (type, message) => {
-    setNotice({ type, message });
+function formatBillingCycle(value) {
+  const labels = {
+    MONTHLY: "Monthly",
+    YEARLY: "Yearly",
+    ONE_TIME: "One time",
   };
 
-  const fetchPlans = useCallback(async () => {
-    setLoading(true);
+  return labels[value] || value || "—";
+}
 
-    try {
-      const response = await api.get("/admin/subscription-plans");
-      const data = getResponseData(response);
-      setPlans(Array.isArray(data) ? data : []);
-    } catch (error) {
-      showNotice("error", getErrorMessage(error));
-    } finally {
-      setLoading(false);
-    }
+function getPlanLimits(form) {
+  return {
+    maxProperties: Number(form.maxProperties),
+    maxUnits: Number(form.maxUnits),
+    maxTenants: Number(form.maxTenants),
+    maxUsers: Number(form.maxUsers),
+  };
+}
+
+function validatePlanForm(form) {
+  const name = form.name.trim();
+
+  if (!name) return "Please enter a plan name.";
+
+  if (name.length > 100) {
+    return "Plan name must not exceed 100 characters.";
+  }
+
+  if (form.price.trim() === "") {
+    return "Please enter a plan price.";
+  }
+
+  const price = Number(form.price);
+
+  if (!Number.isFinite(price) || price < 0) {
+    return "Enter a valid non-negative price.";
+  }
+
+  const limitValues = [
+    form.maxProperties,
+    form.maxUnits,
+    form.maxTenants,
+    form.maxUsers,
+  ];
+
+  if (
+    limitValues.some(
+      (value) =>
+        String(value).trim() === "" ||
+        !Number.isInteger(Number(value)) ||
+        Number(value) < 0,
+    )
+  ) {
+    return "Enter non-negative whole numbers for all plan limits.";
+  }
+
+  if (!["MONTHLY", "YEARLY", "ONE_TIME"].includes(form.billingCycle)) {
+    return "Select a valid billing cycle.";
+  }
+
+  return "";
+}
+
+function SummaryCard({ icon: Icon, label, value, detail, tone }) {
+  return (
+    <article className="plans-summary-card">
+      <div className={`plans-summary-icon ${tone}`}>
+        <Icon size={20} />
+      </div>
+
+      <div className="plans-summary-content">
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{detail}</small>
+      </div>
+    </article>
+  );
+}
+
+export default function SubscriptionPlans() {
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionId, setActionId] = useState(null);
+
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const [notice, setNotice] = useState(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const mountedRef = useRef(false);
+  const requestIdRef = useRef(0);
+  const savingRef = useRef(false);
+  const actionRef = useRef(false);
+
+  const showNotice = useCallback((type, message) => {
+    setNotice({ type, message });
   }, []);
 
+  const fetchPlans = useCallback(
+    async ({ refresh = false } = {}) => {
+      const requestId = ++requestIdRef.current;
+
+      if (refresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      try {
+        const response = await api.get("/admin/subscription-plans");
+        const data = getResponseData(response);
+
+        if (!Array.isArray(data)) {
+          throw new Error("The subscription plans response is invalid.");
+        }
+
+        if (!mountedRef.current || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        setPlans(data);
+        setNotice(null);
+      } catch (error) {
+        if (!mountedRef.current || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        showNotice("error", getErrorMessage(error));
+      } finally {
+        if (mountedRef.current && requestId === requestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [showNotice],
+  );
+
   useEffect(() => {
+    mountedRef.current = true;
     fetchPlans();
+
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
   }, [fetchPlans]);
 
-  const activePlans = plans.filter((plan) => plan.active === true);
-  const inactivePlans = plans.filter((plan) => plan.active !== true);
+  const activePlans = useMemo(
+    () => plans.filter((plan) => plan.active === true),
+    [plans],
+  );
+
+  const inactivePlans = useMemo(
+    () => plans.filter((plan) => plan.active !== true),
+    [plans],
+  );
+
+  const filteredPlans = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
+    return plans.filter((plan) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        [
+          plan.name,
+          plan.billingCycle,
+          plan.id,
+          plan.price,
+        ].some((value) =>
+          String(value ?? "").toLowerCase().includes(normalizedSearch),
+        );
+
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "ACTIVE" && plan.active === true) ||
+        (statusFilter === "INACTIVE" && plan.active !== true);
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [plans, search, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPlans.length / pageSize));
+
+  const visiblePlans = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredPlans.slice(startIndex, startIndex + pageSize);
+  }, [filteredPlans, currentPage, pageSize]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const openEditModal = (plan) => {
     if (isFreePlan(plan)) {
@@ -91,7 +296,7 @@ export default function Subscription() {
   };
 
   const closeEditModal = () => {
-    if (saving) return;
+    if (savingRef.current) return;
 
     setEditingPlan(null);
     setForm(EMPTY_FORM);
@@ -109,349 +314,662 @@ export default function Subscription() {
   const savePlan = async (event) => {
     event.preventDefault();
 
-    if (!editingPlan) return;
+    if (!editingPlan || savingRef.current) return;
 
-    const name = form.name.trim();
-    const price = Number(form.price);
-    const maxProperties = Number(form.maxProperties);
-    const maxUnits = Number(form.maxUnits);
-    const maxTenants = Number(form.maxTenants);
-    const maxUsers = Number(form.maxUsers);
+    const validationError = validatePlanForm(form);
 
-    if (!name) {
-      showNotice("error", "Please enter a plan name.");
-      return;
-    }
-
-    if (
-      !Number.isFinite(price) ||
-      price < 0 ||
-      !Number.isInteger(maxProperties) ||
-      maxProperties < 0 ||
-      !Number.isInteger(maxUnits) ||
-      maxUnits < 0 ||
-      !Number.isInteger(maxTenants) ||
-      maxTenants < 0 ||
-      !Number.isInteger(maxUsers) ||
-      maxUsers < 0
-    ) {
-      showNotice(
-        "error",
-        "Enter a valid price and non-negative whole-number limits."
-      );
+    if (validationError) {
+      showNotice("error", validationError);
       return;
     }
 
     const payload = {
-      name,
-      price,
+      name: form.name.trim(),
+      price: Number(form.price),
       billingCycle: form.billingCycle,
-      maxProperties,
-      maxUnits,
-      maxTenants,
-      maxUsers,
+      ...getPlanLimits(form),
     };
 
+    savingRef.current = true;
     setSaving(true);
     setNotice(null);
 
     try {
       await api.put(
         `/admin/subscription-plans/${editingPlan.id}`,
-        payload
+        payload,
       );
+
+      if (!mountedRef.current) return;
 
       setEditingPlan(null);
       setForm(EMPTY_FORM);
       showNotice("success", "Subscription plan updated successfully.");
-      await fetchPlans();
+
+      await fetchPlans({ refresh: true });
     } catch (error) {
-      showNotice("error", getErrorMessage(error));
+      if (mountedRef.current) {
+        showNotice("error", getErrorMessage(error));
+      }
     } finally {
-      setSaving(false);
+      savingRef.current = false;
+
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   };
 
-  const changePlanStatus = async (plan) => {
+  const requestPlanAction = (plan, type) => {
     if (isFreePlan(plan)) {
       showNotice(
         "error",
-        "The FREE plan cannot be deactivated or reactivated."
+        type === "delete"
+          ? "The FREE plan cannot be deleted."
+          : "The FREE plan cannot be deactivated or reactivated.",
       );
       return;
     }
 
-    const isCurrentlyActive = plan.active === true;
-    const action = isCurrentlyActive ? "deactivate" : "reactivate";
-    const endpoint = isCurrentlyActive ? "deactivate" : "reactivate";
+    if (type === "delete" && plan.active === true) {
+      showNotice(
+        "error",
+        "Deactivate this plan before attempting to delete it.",
+      );
+      return;
+    }
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} the "${plan.name}" plan?`
-    );
+    setNotice(null);
+    setConfirmAction({ plan, type });
+  };
 
-    if (!confirmed) return;
+  const closeConfirmModal = () => {
+    if (actionRef.current) return;
+    setConfirmAction(null);
+  };
 
+  const performConfirmedAction = async () => {
+    if (!confirmAction || actionRef.current) return;
+
+    const { plan, type } = confirmAction;
+
+    actionRef.current = true;
     setActionId(plan.id);
     setNotice(null);
 
     try {
-      await api.patch(
-        `/admin/subscription-plans/${plan.id}/${endpoint}`
-      );
+      if (type === "delete") {
+        await api.delete(`/admin/subscription-plans/${plan.id}`);
+      } else {
+        const endpoint =
+          plan.active === true ? "deactivate" : "reactivate";
 
-      showNotice(
-        "success",
-        `Plan "${plan.name}" ${isCurrentlyActive ? "deactivated" : "reactivated"} successfully.`
-      );
+        await api.patch(
+          `/admin/subscription-plans/${plan.id}/${endpoint}`,
+        );
+      }
 
-      await fetchPlans();
+      if (!mountedRef.current) return;
+
+      setConfirmAction(null);
+
+      if (type === "delete") {
+        showNotice("success", `Plan "${plan.name}" deleted successfully.`);
+      } else {
+        showNotice(
+          "success",
+          `Plan "${plan.name}" ${
+            plan.active === true ? "deactivated" : "reactivated"
+          } successfully.`,
+        );
+      }
+
+      await fetchPlans({ refresh: true });
     } catch (error) {
-      showNotice("error", getErrorMessage(error));
+      if (mountedRef.current) {
+        showNotice("error", getErrorMessage(error));
+      }
     } finally {
-      setActionId(null);
+      actionRef.current = false;
+
+      if (mountedRef.current) {
+        setActionId(null);
+      }
     }
   };
 
-  const deletePlan = async (plan) => {
-    if (isFreePlan(plan)) {
-      showNotice("error", "The FREE plan cannot be deleted.");
-      return;
-    }
-
-    if (plan.active === true) {
-      showNotice(
-        "error",
-        "Deactivate this plan before attempting to delete it."
-      );
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Delete the "${plan.name}" plan permanently? This action cannot be undone.`
-    );
-
-    if (!confirmed) return;
-
-    setActionId(plan.id);
-    setNotice(null);
-
-    try {
-      await api.delete(`/admin/subscription-plans/${plan.id}`);
-
-      showNotice("success", `Plan "${plan.name}" deleted successfully.`);
-      await fetchPlans();
-    } catch (error) {
-      showNotice("error", getErrorMessage(error));
-    } finally {
-      setActionId(null);
-    }
+  const handleSearchChange = (event) => {
+    setSearch(event.target.value);
+    setCurrentPage(1);
   };
+
+  const handleStatusFilter = (value) => {
+    setStatusFilter(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (event) => {
+    setPageSize(Number(event.target.value));
+    setCurrentPage(1);
+  };
+
+  const rangeStart =
+    filteredPlans.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+
+  const rangeEnd = Math.min(currentPage * pageSize, filteredPlans.length);
+
+  const confirmationIsDelete = confirmAction?.type === "delete";
+  const confirmationIsDeactivate =
+    confirmAction?.type === "status" &&
+    confirmAction?.plan?.active === true;
 
   return (
     <main className="subscription-plans-page">
       <header className="plans-page-header">
-        <div>
-          <span className="plans-eyebrow">ADMINISTRATION</span>
+        <div className="plans-header-copy">
+          <span className="plans-eyebrow">SUPER ADMINISTRATION</span>
           <h1>Subscription Plans</h1>
-          <p>Manage pricing, plan limits, and plan availability.</p>
+          <p>
+            Manage RentFlow pricing, resource limits, and plan availability
+            across organizations.
+          </p>
         </div>
 
-        <button
-          type="button"
-          className="plans-button plans-button-secondary"
-          onClick={fetchPlans}
-          disabled={loading}
-        >
-          {loading ? "Refreshing..." : "Refresh"}
-        </button>
+        <div className="plans-header-actions">
+          <button
+            type="button"
+            className="plans-button plans-button-secondary"
+            onClick={() => fetchPlans({ refresh: true })}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "plans-spin" : ""}
+            />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+
+          <Link
+            to="/admin/subscription-plans/new"
+            className="plans-button plans-button-primary"
+          >
+            <Plus size={17} />
+            Create plan
+          </Link>
+        </div>
       </header>
 
       {notice && (
         <div
           className={`plans-notice plans-notice-${notice.type}`}
-          role="status"
+          role={notice.type === "error" ? "alert" : "status"}
         >
+          {notice.type === "error" ? (
+            <AlertCircle size={18} />
+          ) : (
+            <CheckCircle2 size={18} />
+          )}
+
           <span>{notice.message}</span>
+
           <button
             type="button"
             className="plans-notice-close"
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
-            ×
+            <X size={17} />
           </button>
         </div>
       )}
 
       <section className="plans-summary">
-        <article className="plans-summary-card">
-          <span>Total plans</span>
-          <strong>{plans.length}</strong>
-        </article>
+        <SummaryCard
+          icon={Layers3}
+          label="Total plans"
+          value={plans.length}
+          detail="All configured plans"
+          tone="plans-summary-blue"
+        />
 
-        <article className="plans-summary-card">
-          <span>Active plans</span>
-          <strong>{activePlans.length}</strong>
-        </article>
+        <SummaryCard
+          icon={CheckCircle2}
+          label="Active plans"
+          value={activePlans.length}
+          detail="Available for selection"
+          tone="plans-summary-green"
+        />
 
-        <article className="plans-summary-card">
-          <span>Inactive plans</span>
-          <strong>{inactivePlans.length}</strong>
-        </article>
+        <SummaryCard
+          icon={ShieldCheck}
+          label="Inactive plans"
+          value={inactivePlans.length}
+          detail="Not available for new selection"
+          tone="plans-summary-orange"
+        />
       </section>
 
       <section className="plans-table-section">
         <div className="plans-section-heading">
           <div>
-            <h2>All Plans</h2>
-            <p>Inactive plans remain visible here for administration.</p>
+            <div className="plans-section-title-row">
+              <h2>All plans</h2>
+              <span className="plans-count">{filteredPlans.length}</span>
+            </div>
+            <p>Review pricing, billing cycles, limits, and availability.</p>
           </div>
-          <span className="plans-count">{plans.length} plans</span>
+        </div>
+
+        <div className="plans-toolbar">
+          <label className="plans-search">
+            <Search size={17} />
+            <input
+              type="search"
+              value={search}
+              onChange={handleSearchChange}
+              placeholder="Search by plan name, ID, price..."
+              aria-label="Search subscription plans"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCurrentPage(1);
+                }}
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </label>
+
+          <div className="plans-filter-group" aria-label="Filter plans">
+            {[
+              { value: "ALL", label: "All plans" },
+              { value: "ACTIVE", label: "Active" },
+              { value: "INACTIVE", label: "Inactive" },
+            ].map((option) => (
+              <button
+                type="button"
+                key={option.value}
+                className={
+                  statusFilter === option.value ? "selected" : ""
+                }
+                onClick={() => handleStatusFilter(option.value)}
+                aria-pressed={statusFilter === option.value}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
-          <div className="plans-state">
-            <span className="plans-spinner" />
-            <p>Loading subscription plans...</p>
+          <div className="plans-state" role="status">
+            <Loader2 size={25} className="plans-spin" />
+            <strong>Loading subscription plans</strong>
+            <p>Fetching the latest plan configuration...</p>
           </div>
         ) : plans.length === 0 ? (
           <div className="plans-state">
+            <div className="plans-empty-icon">
+              <CircleDollarSign size={27} />
+            </div>
             <h3>No subscription plans found</h3>
-            <p>There are no plans to display.</p>
+            <p>Create a plan to configure pricing and organization limits.</p>
+            <Link
+              to="/admin/subscription-plans/new"
+              className="plans-button plans-button-primary"
+            >
+              <Plus size={16} />
+              Create first plan
+            </Link>
+          </div>
+        ) : filteredPlans.length === 0 ? (
+          <div className="plans-state plans-state-compact">
+            <Search size={24} />
+            <h3>No matching plans</h3>
+            <p>Try changing your search or status filter.</p>
             <button
               type="button"
-              className="plans-button plans-button-primary"
-              onClick={fetchPlans}
+              className="plans-button plans-button-secondary"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+                setCurrentPage(1);
+              }}
             >
-              Try again
+              Clear filters
             </button>
           </div>
         ) : (
-          <div className="plans-table-wrapper">
-            <table className="plans-table">
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Price</th>
-                  <th>Billing</th>
-                  <th>Properties</th>
-                  <th>Units</th>
-                  <th>Tenants</th>
-                  <th>Staff</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
+          <>
+            <div className="plans-table-wrapper">
+              <table className="plans-table">
+                <thead>
+                  <tr>
+                    <th>Plan</th>
+                    <th>Price</th>
+                    <th>Billing cycle</th>
+                    <th>Properties</th>
+                    <th>Units</th>
+                    <th>Tenants</th>
+                    <th>Staff / Users</th>
+                    <th>Status</th>
+                    <th className="plans-actions-heading">Actions</th>
+                  </tr>
+                </thead>
 
-              <tbody>
-                {plans.map((plan) => {
-                  const free = isFreePlan(plan);
-                  const busy = actionId === plan.id;
+                <tbody>
+                  {visiblePlans.map((plan) => {
+                    const free = isFreePlan(plan);
+                    const busy = actionId === plan.id;
 
-                  return (
-                    <tr key={plan.id}>
-                      <td>
-                        <div className="plans-name-cell">
-                          <strong>{plan.name}</strong>
-                          {free && (
-                            <span className="plans-free-label">
-                              Permanent
-                            </span>
+                    return (
+                      <tr key={plan.id}>
+                        <td>
+                          <div className="plans-name-cell">
+                            <div className="plans-plan-avatar">
+                              {free ? (
+                                <ShieldCheck size={17} />
+                              ) : (
+                                <Crown size={17} />
+                              )}
+                            </div>
+
+                            <div className="plans-plan-info">
+                              <strong>{plan.name || "Unnamed plan"}</strong>
+                              <span>
+                                {plan.id !== undefined
+                                  ? `Plan ID: ${plan.id}`
+                                  : "Subscription plan"}
+                              </span>
+                              {free && (
+                                <span className="plans-free-label">
+                                  Protected plan
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td>
+                          <div className="plans-price">
+                            <strong>₹{formatPrice(plan.price)}</strong>
+                          </div>
+                        </td>
+
+                        <td>
+                          <span className="plans-billing">
+                            {formatBillingCycle(plan.billingCycle)}
+                          </span>
+                        </td>
+
+                        <td>{plan.maxProperties ?? "—"}</td>
+                        <td>{plan.maxUnits ?? "—"}</td>
+                        <td>{plan.maxTenants ?? "—"}</td>
+                        <td>{plan.maxUsers ?? "—"}</td>
+
+                        <td>
+                          <span
+                            className={`plans-status ${
+                              plan.active === true
+                                ? "plans-status-active"
+                                : "plans-status-inactive"
+                            }`}
+                          >
+                            {plan.active === true ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <div className="plans-actions">
+                            <button
+                              type="button"
+                              className="plans-icon-button plans-edit-action"
+                              onClick={() => openEditModal(plan)}
+                              disabled={free || busy}
+                              title={
+                                free
+                                  ? "The FREE plan cannot be edited"
+                                  : "Edit plan"
+                              }
+                              aria-label={`Edit ${plan.name} plan`}
+                            >
+                              <Edit3 size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              className={`plans-icon-button ${
+                                plan.active === true
+                                  ? "plans-deactivate-action"
+                                  : "plans-activate-action"
+                              }`}
+                              onClick={() =>
+                                requestPlanAction(plan, "status")
+                              }
+                              disabled={free || busy}
+                              title={
+                                free
+                                  ? "The FREE plan status is permanent"
+                                  : plan.active
+                                    ? "Deactivate plan"
+                                    : "Reactivate plan"
+                              }
+                              aria-label={`${
+                                plan.active === true
+                                  ? "Deactivate"
+                                  : "Reactivate"
+                              } ${plan.name} plan`}
+                            >
+                              {busy ? (
+                                <Loader2
+                                  size={16}
+                                  className="plans-spin"
+                                />
+                              ) : (
+                                <ShieldCheck size={16} />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              className="plans-icon-button plans-delete-action"
+                              onClick={() =>
+                                requestPlanAction(plan, "delete")
+                              }
+                              disabled={
+                                free || plan.active === true || busy
+                              }
+                              title={
+                                free
+                                  ? "The FREE plan cannot be deleted"
+                                  : plan.active
+                                    ? "Deactivate the plan before deleting it"
+                                    : "Delete plan"
+                              }
+                              aria-label={`Delete ${plan.name} plan`}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="plans-mobile-list">
+              {visiblePlans.map((plan) => {
+                const free = isFreePlan(plan);
+                const busy = actionId === plan.id;
+
+                return (
+                  <article className="plans-mobile-card" key={plan.id}>
+                    <div className="plans-mobile-card-header">
+                      <div className="plans-name-cell">
+                        <div className="plans-plan-avatar">
+                          {free ? (
+                            <ShieldCheck size={17} />
+                          ) : (
+                            <Crown size={17} />
                           )}
                         </div>
-                      </td>
 
-                      <td className="plans-price">
-                        ₹{formatPrice(plan.price)}
-                      </td>
-
-                      <td>{plan.billingCycle || "—"}</td>
-                      <td>{plan.maxProperties ?? "—"}</td>
-                      <td>{plan.maxUnits ?? "—"}</td>
-                      <td>{plan.maxTenants ?? "—"}</td>
-                      <td>{plan.maxUsers ?? "—"}</td>
-
-                      <td>
-                        <span
-                          className={`plans-status ${
-                            plan.active === true
-                              ? "plans-status-active"
-                              : "plans-status-inactive"
-                          }`}
-                        >
-                          {plan.active === true ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-
-                      <td>
-                        <div className="plans-actions">
-                          <button
-                            type="button"
-                            className="plans-button plans-button-edit"
-                            onClick={() => openEditModal(plan)}
-                            disabled={free || busy}
-                            title={
-                              free
-                                ? "The FREE plan cannot be edited"
-                                : "Edit plan"
-                            }
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            className={`plans-button ${
-                              plan.active === true
-                                ? "plans-button-warning"
-                                : "plans-button-success"
-                            }`}
-                            onClick={() => changePlanStatus(plan)}
-                            disabled={free || busy}
-                            title={
-                              free
-                                ? "The FREE plan status is permanent"
-                                : plan.active
-                                  ? "Deactivate plan"
-                                  : "Reactivate plan"
-                            }
-                          >
-                            {busy
-                              ? "Please wait..."
-                              : plan.active === true
-                                ? "Deactivate"
-                                : "Reactivate"}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="plans-button plans-button-danger"
-                            onClick={() => deletePlan(plan)}
-                            disabled={free || plan.active === true || busy}
-                            title={
-                              free
-                                ? "The FREE plan cannot be deleted"
-                                : plan.active
-                                  ? "Deactivate the plan before deleting it"
-                                  : "Delete plan"
-                            }
-                          >
-                            Delete
-                          </button>
+                        <div className="plans-plan-info">
+                          <strong>{plan.name || "Unnamed plan"}</strong>
+                          <span>Plan ID: {plan.id ?? "—"}</span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+
+                      <span
+                        className={`plans-status ${
+                          plan.active === true
+                            ? "plans-status-active"
+                            : "plans-status-inactive"
+                        }`}
+                      >
+                        {plan.active === true ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+
+                    <div className="plans-mobile-price">
+                      <strong>₹{formatPrice(plan.price)}</strong>
+                      <span>{formatBillingCycle(plan.billingCycle)}</span>
+                    </div>
+
+                    <div className="plans-mobile-limits">
+                      <div>
+                        <span>Properties</span>
+                        <strong>{plan.maxProperties ?? "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Units</span>
+                        <strong>{plan.maxUnits ?? "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Tenants</span>
+                        <strong>{plan.maxTenants ?? "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Staff / Users</span>
+                        <strong>{plan.maxUsers ?? "—"}</strong>
+                      </div>
+                    </div>
+
+                    {free && (
+                      <p className="plans-mobile-protected">
+                        <ShieldCheck size={14} />
+                        This plan is protected from changes.
+                      </p>
+                    )}
+
+                    <div className="plans-mobile-actions">
+                      <button
+                        type="button"
+                        className="plans-button plans-button-edit"
+                        onClick={() => openEditModal(plan)}
+                        disabled={free || busy}
+                      >
+                        <Edit3 size={15} />
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className="plans-button plans-button-secondary"
+                        onClick={() =>
+                          requestPlanAction(plan, "status")
+                        }
+                        disabled={free || busy}
+                      >
+                        <ShieldCheck size={15} />
+                        {plan.active === true ? "Deactivate" : "Reactivate"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="plans-button plans-button-danger"
+                        onClick={() =>
+                          requestPlanAction(plan, "delete")
+                        }
+                        disabled={free || plan.active === true || busy}
+                        aria-label={`Delete ${plan.name} plan`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {filteredPlans.length > 0 && !loading && (
+          <footer className="plans-pagination">
+            <div className="plans-pagination-info">
+              Showing <strong>{rangeStart}–{rangeEnd}</strong> of{" "}
+              <strong>{filteredPlans.length}</strong> plans
+            </div>
+
+            <div className="plans-pagination-controls">
+              <label>
+                <span>Rows</span>
+                <select
+                  value={pageSize}
+                  onChange={handlePageSizeChange}
+                  aria-label="Plans per page"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option value={size} key={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className="plans-page-button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.max(1, page - 1))
+                }
+                disabled={currentPage <= 1}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={17} />
+              </button>
+
+              <span className="plans-page-number">
+                {currentPage} / {totalPages}
+              </span>
+
+              <button
+                type="button"
+                className="plans-page-button"
+                onClick={() =>
+                  setCurrentPage((page) =>
+                    Math.min(totalPages, page + 1),
+                  )
+                }
+                disabled={currentPage >= totalPages}
+                aria-label="Next page"
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          </footer>
         )}
 
         <p className="plans-footer-note">
           The FREE plan is protected. A plan can only be deleted after it is
-          deactivated, and the backend may reject deletion if subscriptions or
-          payment records still reference it.
+          deactivated, and the backend may reject deletion if subscriptions
+          or payment records still reference it.
         </p>
       </section>
 
@@ -470,9 +988,12 @@ export default function Subscription() {
           >
             <header className="plans-modal-header">
               <div>
-                <span className="plans-eyebrow">PLAN SETTINGS</span>
-                <h2 id="edit-plan-title">Edit Subscription Plan</h2>
-                <p>Update the plan name, price, and usage limits.</p>
+                <span className="plans-eyebrow">PLAN CONFIGURATION</span>
+                <h2 id="edit-plan-title">Edit subscription plan</h2>
+                <p>
+                  Update pricing, billing cycle, and organization resource
+                  limits.
+                </p>
               </div>
 
               <button
@@ -482,14 +1003,14 @@ export default function Subscription() {
                 disabled={saving}
                 aria-label="Close edit form"
               >
-                ×
+                <X size={19} />
               </button>
             </header>
 
             <form onSubmit={savePlan}>
               <div className="plans-form-grid">
                 <label className="plans-field plans-field-full">
-                  Plan name
+                  <span>Plan name</span>
                   <input
                     name="name"
                     type="text"
@@ -498,11 +1019,12 @@ export default function Subscription() {
                     required
                     maxLength={100}
                     disabled={saving}
+                    autoFocus
                   />
                 </label>
 
                 <label className="plans-field">
-                  Price (₹)
+                  <span>Price (₹)</span>
                   <input
                     name="price"
                     type="number"
@@ -516,7 +1038,7 @@ export default function Subscription() {
                 </label>
 
                 <label className="plans-field">
-                  Billing cycle
+                  <span>Billing cycle</span>
                   <select
                     name="billingCycle"
                     value={form.billingCycle}
@@ -531,7 +1053,7 @@ export default function Subscription() {
                 </label>
 
                 <label className="plans-field">
-                  Max properties
+                  <span>Maximum properties</span>
                   <input
                     name="maxProperties"
                     type="number"
@@ -545,7 +1067,7 @@ export default function Subscription() {
                 </label>
 
                 <label className="plans-field">
-                  Max units
+                  <span>Maximum units</span>
                   <input
                     name="maxUnits"
                     type="number"
@@ -559,7 +1081,7 @@ export default function Subscription() {
                 </label>
 
                 <label className="plans-field">
-                  Max tenants
+                  <span>Maximum tenants</span>
                   <input
                     name="maxTenants"
                     type="number"
@@ -573,7 +1095,7 @@ export default function Subscription() {
                 </label>
 
                 <label className="plans-field">
-                  Max staff / users
+                  <span>Maximum staff / users</span>
                   <input
                     name="maxUsers"
                     type="number"
@@ -602,10 +1124,98 @@ export default function Subscription() {
                   className="plans-button plans-button-primary"
                   disabled={saving}
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving ? (
+                    <Loader2 size={16} className="plans-spin" />
+                  ) : (
+                    <CheckCircle2 size={16} />
+                  )}
+                  {saving ? "Saving changes..." : "Save changes"}
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div
+          className="plans-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeConfirmModal();
+            }
+          }}
+        >
+          <section
+            className="plans-confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plans-confirm-title"
+          >
+            <div
+              className={`plans-confirm-icon ${
+                confirmationIsDelete ? "danger" : "warning"
+              }`}
+            >
+              {confirmationIsDelete ? (
+                <Trash2 size={23} />
+              ) : (
+                <ShieldCheck size={23} />
+              )}
+            </div>
+
+            <h2 id="plans-confirm-title">
+              {confirmationIsDelete
+                ? "Delete subscription plan?"
+                : confirmationIsDeactivate
+                  ? "Deactivate subscription plan?"
+                  : "Reactivate subscription plan?"}
+            </h2>
+
+            <p>
+              {confirmationIsDelete
+                ? `You are about to permanently delete "${confirmAction.plan.name}". This cannot be undone. The server may reject deletion if records still reference this plan.`
+                : confirmationIsDeactivate
+                  ? `New organizations will no longer be able to select "${confirmAction.plan.name}". Existing subscriptions may be affected according to backend rules.`
+                  : `"${confirmAction.plan.name}" will become available for selection again.`}
+            </p>
+
+            <div className="plans-confirm-actions">
+              <button
+                type="button"
+                className="plans-button plans-button-secondary"
+                onClick={closeConfirmModal}
+                disabled={actionId !== null}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className={`plans-button ${
+                  confirmationIsDelete
+                    ? "plans-button-danger-solid"
+                    : "plans-button-primary"
+                }`}
+                onClick={performConfirmedAction}
+                disabled={actionId !== null}
+              >
+                {actionId !== null ? (
+                  <Loader2 size={16} className="plans-spin" />
+                ) : confirmationIsDelete ? (
+                  <Trash2 size={16} />
+                ) : (
+                  <ArrowUpRight size={16} />
+                )}
+                {actionId !== null
+                  ? "Please wait..."
+                  : confirmationIsDelete
+                    ? "Delete plan"
+                    : confirmationIsDeactivate
+                      ? "Deactivate plan"
+                      : "Reactivate plan"}
+              </button>
+            </div>
           </section>
         </div>
       )}

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Settings,
   UserRound,
@@ -32,63 +32,152 @@ const DEFAULT_PREFERENCES = {
   theme: "light",
 };
 
+const INITIAL_PROFILE = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+};
+
+const INITIAL_PASSWORD = {
+  currentPassword: "",
+  newPassword: "",
+  confirmPassword: "",
+};
+
 const getStoredPreferences = () => {
   try {
     const stored = localStorage.getItem(PREFERENCES_KEY);
 
-    if (!stored) {
-      return DEFAULT_PREFERENCES;
-    }
+    if (!stored) return { ...DEFAULT_PREFERENCES };
 
     const parsed = JSON.parse(stored);
 
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ...DEFAULT_PREFERENCES };
+    }
+
     return {
       ...DEFAULT_PREFERENCES,
-      ...parsed,
+      emailNotifications:
+        typeof parsed.emailNotifications === "boolean"
+          ? parsed.emailNotifications
+          : DEFAULT_PREFERENCES.emailNotifications,
+      platformAlerts:
+        typeof parsed.platformAlerts === "boolean"
+          ? parsed.platformAlerts
+          : DEFAULT_PREFERENCES.platformAlerts,
+      organizationUpdates:
+        typeof parsed.organizationUpdates === "boolean"
+          ? parsed.organizationUpdates
+          : DEFAULT_PREFERENCES.organizationUpdates,
+      subscriptionAlerts:
+        typeof parsed.subscriptionAlerts === "boolean"
+          ? parsed.subscriptionAlerts
+          : DEFAULT_PREFERENCES.subscriptionAlerts,
       theme: ["light", "dark", "system"].includes(parsed.theme)
         ? parsed.theme
-        : "light",
+        : DEFAULT_PREFERENCES.theme,
     };
   } catch {
-    return DEFAULT_PREFERENCES;
+    return { ...DEFAULT_PREFERENCES };
   }
 };
 
 const getErrorMessage = (error, fallback) => {
-  if (error.response?.status === 401) {
+  if (error?.response?.status === 401) {
     return "Your session has expired. Please log in again.";
   }
 
-  if (error.response?.status === 403) {
+  if (error?.response?.status === 403) {
     return "You are not authorized to perform this action.";
   }
 
   return (
-    error.response?.data?.message ||
-    error.message ||
+    error?.response?.data?.message ||
+    error?.message ||
     fallback
   );
 };
+
+const unwrapProfile = (response) => {
+  if (response?.success === false) {
+    throw new Error(response.message || "Unable to load your profile.");
+  }
+
+  const data = response?.data ?? response;
+
+  if (data?.success === false) {
+    throw new Error(data.message || "Unable to load your profile.");
+  }
+
+  const profile = data?.data ?? data;
+
+  if (!profile || typeof profile !== "object") {
+    throw new Error("The profile response has an unexpected format.");
+  }
+
+  return profile;
+};
+
+const notificationOptions = [
+  {
+    key: "emailNotifications",
+    title: "Email notifications",
+    description: "Receive supported updates through email.",
+  },
+  {
+    key: "platformAlerts",
+    title: "Platform alerts",
+    description: "Important system events and service alerts.",
+  },
+  {
+    key: "organizationUpdates",
+    title: "Organization updates",
+    description: "Updates about registered organizations.",
+  },
+  {
+    key: "subscriptionAlerts",
+    title: "Subscription alerts",
+    description: "Subscription plans and billing-related alerts.",
+  },
+];
+
+const themeOptions = [
+  {
+    value: "light",
+    title: "Light",
+    description: "A bright, clean dashboard.",
+  },
+  {
+    value: "dark",
+    title: "Dark",
+    description: "A darker appearance for your workspace.",
+  },
+  {
+    value: "system",
+    title: "System",
+    description: "Follow your device preference.",
+  },
+];
+
+const tabs = [
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "security", label: "Security", icon: ShieldCheck },
+  { id: "appearance", label: "Appearance", icon: Palette },
+];
 
 function AdminSettings() {
   const { user } = useAuth();
 
   const [profile, setProfile] = useState({
-    firstName: "",
-    lastName: "",
+    ...INITIAL_PROFILE,
     email: user?.email || "",
-    phone: "",
   });
 
-  const [preferences, setPreferences] = useState(
-    getStoredPreferences
-  );
-
-  const [password, setPassword] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
+  const [preferences, setPreferences] = useState(getStoredPreferences);
+  const [password, setPassword] = useState({ ...INITIAL_PASSWORD });
 
   const [activeTab, setActiveTab] = useState("profile");
   const [feedback, setFeedback] = useState("");
@@ -99,58 +188,62 @@ function AdminSettings() {
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  const mountedRef = useRef(false);
+  const profileRequestRef = useRef(0);
+  const profileSavingRef = useRef(false);
+  const preferencesSavingRef = useRef(false);
+  const passwordSavingRef = useRef(false);
 
-    const fetchProfile = async () => {
-      setLoadingProfile(true);
-
-      try {
-        const response = await getMyProfile();
-
-        if (!response?.success || !response?.data) {
-          throw new Error(
-            response?.message || "Unable to load your profile."
-          );
-        }
-
-        if (cancelled) {
-          return;
-        }
-
-        const data = response.data;
-
-        setProfile({
-          firstName: data.firstName || "",
-          lastName: data.lastName || "",
-          email: data.email || user?.email || "",
-          phone: data.phone || "",
-        });
-      } catch (error) {
-        if (!cancelled) {
-          setFeedback(
-            getErrorMessage(error, "Unable to load your profile.")
-          );
-          setFeedbackType("error");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingProfile(false);
-        }
-      }
-    };
-
-    fetchProfile();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.email]);
-
-  const showFeedback = (message, type = "success") => {
+  const showFeedback = useCallback((message, type = "success") => {
     setFeedback(message);
     setFeedbackType(type);
-  };
+  }, []);
+
+  const loadProfile = useCallback(async () => {
+    const requestId = ++profileRequestRef.current;
+
+    setLoadingProfile(true);
+    setFeedback("");
+
+    try {
+      const response = await getMyProfile();
+      const data = unwrapProfile(response);
+
+      if (!mountedRef.current || requestId !== profileRequestRef.current) {
+        return;
+      }
+
+      setProfile({
+        firstName: data.firstName || "",
+        lastName: data.lastName || "",
+        email: data.email || user?.email || "",
+        phone: data.phone || "",
+      });
+    } catch (error) {
+      if (!mountedRef.current || requestId !== profileRequestRef.current) {
+        return;
+      }
+
+      showFeedback(
+        getErrorMessage(error, "Unable to load your profile."),
+        "error",
+      );
+    } finally {
+      if (mountedRef.current && requestId === profileRequestRef.current) {
+        setLoadingProfile(false);
+      }
+    }
+  }, [showFeedback, user?.email]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    loadProfile();
+
+    return () => {
+      mountedRef.current = false;
+      profileRequestRef.current += 1;
+    };
+  }, [loadProfile]);
 
   const updateProfile = (event) => {
     const { name, value } = event.target;
@@ -185,6 +278,9 @@ function AdminSettings() {
 
   const handleProfileSave = async (event) => {
     event.preventDefault();
+
+    if (profileSavingRef.current) return;
+
     setFeedback("");
 
     const firstName = profile.firstName.trim();
@@ -199,11 +295,12 @@ function AdminSettings() {
     if (!phone) {
       showFeedback(
         "Your profile must have a phone number. Please update it before saving.",
-        "error"
+        "error",
       );
       return;
     }
 
+    profileSavingRef.current = true;
     setSavingProfile(true);
 
     try {
@@ -213,58 +310,68 @@ function AdminSettings() {
         phone,
       });
 
-      if (!response?.success || !response?.data) {
-        throw new Error(
-          response?.message || "Unable to update your profile."
-        );
-      }
+      const data = unwrapProfile(response);
 
-      const data = response.data;
+      if (!mountedRef.current) return;
 
       setProfile({
-        firstName: data.firstName || "",
-        lastName: data.lastName || "",
+        firstName: data.firstName || firstName,
+        lastName: data.lastName || lastName,
         email: data.email || profile.email,
-        phone: data.phone || "",
+        phone: data.phone || phone,
       });
 
       showFeedback("Your profile was updated successfully.");
     } catch (error) {
-      showFeedback(
-        getErrorMessage(error, "Unable to update your profile."),
-        "error"
-      );
+      if (mountedRef.current) {
+        showFeedback(
+          getErrorMessage(error, "Unable to update your profile."),
+          "error",
+        );
+      }
     } finally {
-      setSavingProfile(false);
+      profileSavingRef.current = false;
+
+      if (mountedRef.current) {
+        setSavingProfile(false);
+      }
     }
   };
 
   const handlePreferenceSave = (event) => {
     event.preventDefault();
+
+    if (preferencesSavingRef.current) return;
+
     setFeedback("");
+    preferencesSavingRef.current = true;
     setSavingPreferences(true);
 
     try {
       localStorage.setItem(
         PREFERENCES_KEY,
-        JSON.stringify(preferences)
+        JSON.stringify(preferences),
       );
 
       showFeedback(
-        "Notification preferences saved in this browser. They are not synced to the backend."
+        "Preferences saved in this browser. They are not synced to the backend.",
       );
     } catch {
       showFeedback(
         "Unable to save preferences in this browser.",
-        "error"
+        "error",
       );
     } finally {
+      preferencesSavingRef.current = false;
       setSavingPreferences(false);
     }
   };
 
   const handlePasswordChange = async (event) => {
     event.preventDefault();
+
+    if (passwordSavingRef.current) return;
+
     setFeedback("");
 
     if (!password.currentPassword) {
@@ -275,7 +382,7 @@ function AdminSettings() {
     if (password.newPassword.length < 8) {
       showFeedback(
         "Your new password must contain at least 8 characters.",
-        "error"
+        "error",
       );
       return;
     }
@@ -283,7 +390,7 @@ function AdminSettings() {
     if (password.newPassword.length > 100) {
       showFeedback(
         "Your new password must not exceed 100 characters.",
-        "error"
+        "error",
       );
       return;
     }
@@ -291,7 +398,7 @@ function AdminSettings() {
     if (password.newPassword !== password.confirmPassword) {
       showFeedback(
         "The new password and confirmation do not match.",
-        "error"
+        "error",
       );
       return;
     }
@@ -299,11 +406,12 @@ function AdminSettings() {
     if (password.currentPassword === password.newPassword) {
       showFeedback(
         "Your new password must be different from your current password.",
-        "error"
+        "error",
       );
       return;
     }
 
+    passwordSavingRef.current = true;
     setSavingPassword(true);
 
     try {
@@ -313,40 +421,45 @@ function AdminSettings() {
         confirmPassword: password.confirmPassword,
       });
 
-      if (!response?.success) {
+      if (response?.success === false) {
         throw new Error(
-          response?.message || "Unable to change your password."
+          response.message || "Unable to change your password.",
         );
       }
 
-      setPassword({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
+      if (!mountedRef.current) return;
 
+      setPassword({ ...INITIAL_PASSWORD });
       showFeedback("Your password was changed successfully.");
     } catch (error) {
-      showFeedback(
-        getErrorMessage(error, "Unable to change your password."),
-        "error"
-      );
+      if (mountedRef.current) {
+        showFeedback(
+          getErrorMessage(error, "Unable to change your password."),
+          "error",
+        );
+      }
     } finally {
-      setSavingPassword(false);
+      passwordSavingRef.current = false;
+
+      if (mountedRef.current) {
+        setSavingPassword(false);
+      }
     }
   };
 
-  const tabs = [
-    { id: "profile", label: "Profile", icon: UserRound },
-    { id: "notifications", label: "Notifications", icon: Bell },
-    { id: "security", label: "Security", icon: ShieldCheck },
-    { id: "appearance", label: "Appearance", icon: Palette },
-  ];
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    setFeedback("");
+  };
+
+  const fullName =
+    [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+    "Platform Administrator";
 
   return (
     <main className="admin-settings-page">
       <header className="admin-settings-header">
-        <div>
+        <div className="admin-settings-header-copy">
           <div className="admin-settings-eyebrow">
             <Settings size={15} />
             ACCOUNT PREFERENCES
@@ -360,10 +473,7 @@ function AdminSettings() {
           </p>
         </div>
 
-        <Link
-          to="/admin/dashboard"
-          className="admin-settings-back-link"
-        >
+        <Link to="/admin/dashboard" className="admin-settings-back-link">
           <ArrowLeft size={16} />
           Dashboard
         </Link>
@@ -373,16 +483,11 @@ function AdminSettings() {
         <aside className="admin-settings-sidebar">
           <div className="admin-settings-user-card">
             <div className="admin-settings-avatar">
-              <UserRound size={27} />
+              <UserRound size={25} />
             </div>
 
             <div className="admin-settings-user-details">
-              <strong>
-                {[profile.firstName, profile.lastName]
-                  .filter(Boolean)
-                  .join(" ") || "Platform Administrator"}
-              </strong>
-
+              <strong>{fullName}</strong>
               <span>{profile.email || "Admin account"}</span>
 
               <span className="admin-settings-role">
@@ -392,20 +497,19 @@ function AdminSettings() {
             </div>
           </div>
 
-          <nav className="admin-settings-tabs">
+          <nav
+            className="admin-settings-tabs"
+            aria-label="Settings sections"
+          >
             {tabs.map(({ id, label, icon: Icon }) => (
               <button
                 type="button"
                 key={id}
-                className={
-                  activeTab === id
-                    ? "admin-settings-tab active"
-                    : "admin-settings-tab"
-                }
-                onClick={() => {
-                  setActiveTab(id);
-                  setFeedback("");
-                }}
+                className={`admin-settings-tab ${
+                  activeTab === id ? "active" : ""
+                }`}
+                onClick={() => handleTabChange(id)}
+                aria-current={activeTab === id ? "page" : undefined}
               >
                 <Icon size={18} />
                 <span>{label}</span>
@@ -417,7 +521,7 @@ function AdminSettings() {
         <section className="admin-settings-content">
           {feedback && (
             <div
-              className="admin-settings-feedback"
+              className={`admin-settings-feedback ${feedbackType}`}
               role={feedbackType === "error" ? "alert" : "status"}
             >
               {feedbackType === "error" ? (
@@ -455,10 +559,13 @@ function AdminSettings() {
               </div>
 
               {loadingProfile ? (
-                <p role="status">
-                  <Loader2 size={16} className="admin-settings-spinner" />
+                <div className="admin-settings-loading" role="status">
+                  <Loader2
+                    size={19}
+                    className="admin-settings-spinner"
+                  />
                   Loading profile...
-                </p>
+                </div>
               ) : (
                 <>
                   <div className="admin-settings-form-grid">
@@ -535,7 +642,6 @@ function AdminSettings() {
                       ) : (
                         <Save size={16} />
                       )}
-
                       {savingProfile ? "Saving..." : "Save profile"}
                     </button>
                   </div>
@@ -563,31 +669,7 @@ function AdminSettings() {
               </div>
 
               <div className="admin-settings-options">
-                {[
-                  {
-                    key: "emailNotifications",
-                    title: "Email notifications",
-                    description: "Receive supported updates through email.",
-                  },
-                  {
-                    key: "platformAlerts",
-                    title: "Platform alerts",
-                    description:
-                      "Important system events and service alerts.",
-                  },
-                  {
-                    key: "organizationUpdates",
-                    title: "Organization updates",
-                    description:
-                      "Updates about registered organizations.",
-                  },
-                  {
-                    key: "subscriptionAlerts",
-                    title: "Subscription alerts",
-                    description:
-                      "Subscription plans and billing-related alerts.",
-                  },
-                ].map((item) => (
+                {notificationOptions.map((item) => (
                   <label
                     className="admin-settings-option"
                     key={item.key}
@@ -599,7 +681,7 @@ function AdminSettings() {
 
                     <input
                       type="checkbox"
-                      checked={preferences[item.key]}
+                      checked={Boolean(preferences[item.key])}
                       onChange={(event) =>
                         updatePreference(item.key, event.target.checked)
                       }
@@ -609,7 +691,9 @@ function AdminSettings() {
               </div>
 
               <div className="admin-settings-form-footer">
-                <span>Saved locally in this browser, not on the server.</span>
+                <span>
+                  Saved locally in this browser, not on the server.
+                </span>
 
                 <button
                   type="submit"
@@ -624,7 +708,6 @@ function AdminSettings() {
                   ) : (
                     <Save size={16} />
                   )}
-
                   {savingPreferences ? "Saving..." : "Save preferences"}
                 </button>
               </div>
@@ -643,7 +726,9 @@ function AdminSettings() {
 
                 <div>
                   <h2>Account Security</h2>
-                  <p>Change your password to help protect your account.</p>
+                  <p>
+                    Change your password to help protect your account.
+                  </p>
                 </div>
               </div>
 
@@ -713,7 +798,6 @@ function AdminSettings() {
                   ) : (
                     <LockKeyhole size={16} />
                   )}
-
                   {savingPassword ? "Updating..." : "Update password"}
                 </button>
               </div>
@@ -737,23 +821,7 @@ function AdminSettings() {
               </div>
 
               <div className="admin-settings-theme-options">
-                {[
-                  {
-                    value: "light",
-                    title: "Light",
-                    description: "A bright, clean dashboard.",
-                  },
-                  {
-                    value: "dark",
-                    title: "Dark",
-                    description: "A darker appearance for your workspace.",
-                  },
-                  {
-                    value: "system",
-                    title: "System",
-                    description: "Follow your device preference.",
-                  },
-                ].map((theme) => (
+                {themeOptions.map((theme) => (
                   <label
                     key={theme.value}
                     className={`admin-settings-theme-option ${
@@ -801,7 +869,6 @@ function AdminSettings() {
                   ) : (
                     <Save size={16} />
                   )}
-
                   {savingPreferences ? "Saving..." : "Save appearance"}
                 </button>
               </div>

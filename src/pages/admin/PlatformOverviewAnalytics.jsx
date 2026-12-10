@@ -1,5 +1,12 @@
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+
 import {
     AlertCircle,
     IndianRupee,
@@ -8,13 +15,22 @@ import {
     Building2,
     Wallet,
     CalendarDays,
+    BarChart3,
 } from "lucide-react";
 
 import { getPlatformOverviewAnalytics } from "../../services/adminService";
 import "./PlatformOverviewAnalytics.css";
 
+const MONTH_OPTIONS = [
+    { value: "1", label: "Last 1 month" },
+    { value: "2", label: "Last 2 months" },
+    { value: "3", label: "Last 3 months" },
+    { value: "6", label: "Last 6 months" },
+    { value: "12", label: "Last 12 months" },
+];
+
 const formatNumber = (value) => {
-    const number = Number(value || 0);
+    const number = Number(value ?? 0);
 
     return Number.isFinite(number)
         ? number.toLocaleString("en-IN")
@@ -22,7 +38,7 @@ const formatNumber = (value) => {
 };
 
 const formatCurrency = (value) => {
-    const number = Number(value || 0);
+    const number = Number(value ?? 0);
 
     return new Intl.NumberFormat("en-IN", {
         style: "currency",
@@ -31,22 +47,58 @@ const formatCurrency = (value) => {
     }).format(Number.isFinite(number) ? number : 0);
 };
 
+const getLocalDateString = () => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+};
+
 const getRevenueCoordinates = (items) => {
-    const values = items.map((item) => Number(item.amount || 0));
+    const values = items.map((item) =>
+        Math.max(0, Number(item.amount ?? 0) || 0)
+    );
+
     const maximum = Math.max(...values, 1);
 
     return values.map((value, index) => ({
-        x: items.length <= 1
-            ? 360
-            : 40 + (index * 640) / (items.length - 1),
+        x:
+            items.length <= 1
+                ? 360
+                : 40 + (index * 640) / (items.length - 1),
         y: 205 - (value / maximum) * 165,
         value,
-        label: items[index].label,
+        label: items[index].label || items[index].period || "Period",
     }));
 };
 
+const AnalyticsCard = ({
+    icon,
+    label,
+    value,
+    description,
+    className = "",
+}) => (
+    <article className="platform-analytics-card">
+        <div className={`platform-analytics-icon ${className}`}>
+            {icon}
+        </div>
+
+        <div className="platform-analytics-card-content">
+            <span>{label}</span>
+            <strong>{value}</strong>
+            <small>{description}</small>
+        </div>
+    </article>
+);
+
 const RevenueChart = ({ items }) => {
-    const points = getRevenueCoordinates(items);
+    const points = useMemo(
+        () => getRevenueCoordinates(items),
+        [items]
+    );
 
     const line = points
         .map((point) => `${point.x},${point.y}`)
@@ -57,140 +109,185 @@ const RevenueChart = ({ items }) => {
         : "";
 
     const hasRevenue = items.some(
-        (item) => Number(item.amount || 0) > 0
+        (item) => Number(item.amount ?? 0) > 0
     );
+
+    if (!items.length || !hasRevenue) {
+        return (
+            <div className="platform-chart-empty">
+                <BarChart3 size={25} />
+                <span>
+                    No subscription revenue recorded in this period.
+                </span>
+            </div>
+        );
+    }
 
     return (
         <div className="platform-chart-container">
-            {!hasRevenue ? (
-                <div className="platform-chart-empty">
-                    No subscription revenue recorded in this period.
-                </div>
-            ) : (
-                <>
-                    <svg
-                        className="platform-revenue-chart"
-                        viewBox="0 0 720 250"
-                        role="img"
-                        aria-label="Monthly subscription revenue trend"
+            <svg
+                className="platform-revenue-chart"
+                viewBox="0 0 720 250"
+                role="img"
+                aria-label="Monthly subscription revenue trend"
+            >
+                {[40, 95, 150, 205].map((y) => (
+                    <line
+                        key={y}
+                        x1="40"
+                        y1={y}
+                        x2="680"
+                        y2={y}
+                        className="platform-chart-grid-line"
+                    />
+                ))}
+
+                <polygon
+                    points={area}
+                    className="platform-chart-area"
+                />
+
+                <polyline
+                    points={line}
+                    className="platform-chart-line"
+                />
+
+                {points.map((point, index) => (
+                    <circle
+                        key={`${point.label}-${index}`}
+                        cx={point.x}
+                        cy={point.y}
+                        r="4.5"
+                        className="platform-chart-point"
                     >
-                        {[40, 95, 150, 205].map((y) => (
-                            <line
-                                key={y}
-                                x1="40"
-                                y1={y}
-                                x2="680"
-                                y2={y}
-                                className="platform-chart-grid-line"
-                            />
+                        <title>
+                            {point.label}: {formatCurrency(point.value)}
+                        </title>
+                    </circle>
+                ))}
+            </svg>
+
+            <div className="platform-chart-labels">
+                {items.map((item, index) => (
+                    <span key={`${item.period || item.label}-${index}`}>
+                        {item.label || item.period}
+                    </span>
+                ))}
+            </div>
+
+            <div className="platform-chart-data-table-wrapper">
+                <table className="platform-chart-data-table">
+                    <caption>Monthly subscription revenue data</caption>
+                    <thead>
+                        <tr>
+                            <th>Period</th>
+                            <th>Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map((item, index) => (
+                            <tr key={`${item.period || index}-revenue`}>
+                                <td>{item.label || item.period}</td>
+                                <td>{formatCurrency(item.amount)}</td>
+                            </tr>
                         ))}
-
-                        <polygon
-                            points={area}
-                            className="platform-chart-area"
-                        />
-
-                        <polyline
-                            points={line}
-                            className="platform-chart-line"
-                        />
-
-                        {points.map((point, index) => (
-                            <circle
-                                key={`${point.label}-${index}`}
-                                cx={point.x}
-                                cy={point.y}
-                                r="4"
-                                className="platform-chart-point"
-                            >
-                                <title>
-                                    {point.label}: {formatCurrency(point.value)}
-                                </title>
-                            </circle>
-                        ))}
-                    </svg>
-
-                    <div className="platform-chart-labels">
-                        {items.map((item) => (
-                            <span key={item.period}>
-                                {item.label}
-                            </span>
-                        ))}
-                    </div>
-                </>
-            )}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 };
 
 const OrganizationGrowthChart = ({ items }) => {
     const maximum = Math.max(
-        ...items.map((item) => Number(item.newOrganizations || 0)),
+        ...items.map((item) =>
+            Math.max(0, Number(item.newOrganizations ?? 0) || 0)
+        ),
         1
     );
 
     const hasGrowth = items.some(
-        (item) => Number(item.newOrganizations || 0) > 0
+        (item) => Number(item.newOrganizations ?? 0) > 0
     );
 
-    if (!hasGrowth) {
+    if (!items.length || !hasGrowth) {
         return (
             <div className="platform-chart-empty">
-                No new organizations registered in this period.
+                <Building2 size={25} />
+                <span>
+                    No new organizations registered in this period.
+                </span>
             </div>
         );
     }
 
     return (
-        <div className="platform-growth-chart">
-            {items.map((item) => {
-                const value = Number(item.newOrganizations || 0);
-                const height = (value / maximum) * 100;
+        <div className="platform-growth-chart-container">
+            <div
+                className="platform-growth-chart"
+                role="img"
+                aria-label="Monthly new organization registrations"
+            >
+                {items.map((item, index) => {
+                    const value = Math.max(
+                        0,
+                        Number(item.newOrganizations ?? 0) || 0
+                    );
 
-                return (
-                    <div
-                        className="platform-growth-column"
-                        key={item.period}
-                        title={`${item.label}: ${value} new organizations`}
-                    >
-                        <strong>{value}</strong>
+                    const height = (value / maximum) * 100;
 
-                        <div className="platform-growth-bar-area">
-                            <div
-                                className="platform-growth-bar"
-                                style={{
-                                    height: `${Math.max(height, value > 0 ? 5 : 0)}%`,
-                                }}
-                            />
+                    return (
+                        <div
+                            className="platform-growth-column"
+                            key={`${item.period || item.label}-${index}`}
+                            title={`${item.label || item.period}: ${formatNumber(
+                                value
+                            )} new organizations`}
+                        >
+                            <strong>{formatNumber(value)}</strong>
+
+                            <div className="platform-growth-bar-area">
+                                <div
+                                    className="platform-growth-bar"
+                                    style={{
+                                        height: `${Math.max(
+                                            height,
+                                            value > 0 ? 5 : 0
+                                        )}%`,
+                                    }}
+                                />
+                            </div>
+
+                            <span>{item.label || item.period}</span>
                         </div>
+                    );
+                })}
+            </div>
 
-                        <span>{item.label}</span>
-                    </div>
-                );
-            })}
+            <div className="platform-chart-data-table-wrapper">
+                <table className="platform-chart-data-table">
+                    <caption>Monthly organization growth data</caption>
+                    <thead>
+                        <tr>
+                            <th>Period</th>
+                            <th>New organizations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map((item, index) => (
+                            <tr key={`${item.period || index}-growth`}>
+                                <td>{item.label || item.period}</td>
+                                <td>
+                                    {formatNumber(item.newOrganizations)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 };
-
-const AnalyticsCard = ({
-    icon,
-    label,
-    value,
-    description,
-    className = "",
-}) => (
-    <div className="platform-analytics-card">
-        <div className={`platform-analytics-icon ${className}`}>
-            {icon}
-        </div>
-
-        <div className="platform-analytics-card-content">
-            <span>{label}</span>
-            <strong>{value}</strong>
-            <small>{description}</small>
-        </div>
-    </div>
-);
 
 const PlatformOverviewAnalytics = () => {
     const [analytics, setAnalytics] = useState(null);
@@ -198,7 +295,7 @@ const PlatformOverviewAnalytics = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
-    // Filter state
+    // Analytics filters
     const [filterType, setFilterType] = useState("months");
     const [selectedMonths, setSelectedMonths] = useState("12");
     const [selectedYear, setSelectedYear] = useState(
@@ -208,15 +305,21 @@ const PlatformOverviewAnalytics = () => {
     const [endDate, setEndDate] = useState("");
 
     const currentYear = new Date().getFullYear();
+    const today = getLocalDateString();
 
-    const yearOptions = useMemo(() => {
-        return Array.from(
-            { length: currentYear - 1999 },
-            (_, index) => currentYear - index
-        );
-    }, [currentYear]);
+    const mountedRef = useRef(false);
+    const requestIdRef = useRef(0);
+    const hasLoadedRef = useRef(false);
 
-    // Build API parameters from the selected filter.
+    const yearOptions = useMemo(
+        () =>
+            Array.from(
+                { length: currentYear - 1999 },
+                (_, index) => currentYear - index
+            ),
+        [currentYear]
+    );
+
     const requestParams = useMemo(() => {
         switch (filterType) {
             case "months":
@@ -244,15 +347,11 @@ const PlatformOverviewAnalytics = () => {
                     return null;
                 }
 
-                if (endDate < startDate) {
-                    return null;
-                }
-
-                if (startDate > new Date().toISOString().slice(0, 10)) {
-                    return null;
-                }
-
-                if (endDate > new Date().toISOString().slice(0, 10)) {
+                if (
+                    endDate < startDate ||
+                    startDate > today ||
+                    endDate > today
+                ) {
                     return null;
                 }
 
@@ -273,6 +372,7 @@ const PlatformOverviewAnalytics = () => {
         startDate,
         endDate,
         currentYear,
+        today,
     ]);
 
     const filterDescription = useMemo(() => {
@@ -308,9 +408,13 @@ const PlatformOverviewAnalytics = () => {
         currentYear,
     ]);
 
-    const fetchAnalytics = useCallback(async (params, isRefresh = false) => {
-        try {
-            if (isRefresh) {
+    const fetchAnalytics = useCallback(
+        async (params, isManualRefresh = false) => {
+            if (!params) return;
+
+            const requestId = ++requestIdRef.current;
+
+            if (isManualRefresh || hasLoadedRef.current) {
                 setRefreshing(true);
             } else {
                 setLoading(true);
@@ -318,46 +422,79 @@ const PlatformOverviewAnalytics = () => {
 
             setError("");
 
-            const response = await getPlatformOverviewAnalytics(params);
+            try {
+                const response = await getPlatformOverviewAnalytics(params);
 
-            if (!response?.success || !response?.data) {
-                throw new Error(
-                    response?.message ||
-                    "Unable to load platform analytics."
+                if (!response?.success || !response?.data) {
+                    throw new Error(
+                        response?.message ||
+                            "Unable to load platform analytics."
+                    );
+                }
+
+                if (
+                    !mountedRef.current ||
+                    requestId !== requestIdRef.current
+                ) {
+                    return;
+                }
+
+                setAnalytics(response.data);
+                hasLoadedRef.current = true;
+            } catch (requestError) {
+                if (
+                    !mountedRef.current ||
+                    requestId !== requestIdRef.current
+                ) {
+                    return;
+                }
+
+                setError(
+                    requestError?.response?.data?.message ||
+                        requestError?.message ||
+                        "Unable to load platform analytics."
                 );
+            } finally {
+                if (
+                    mountedRef.current &&
+                    requestId === requestIdRef.current
+                ) {
+                    setLoading(false);
+                    setRefreshing(false);
+                }
             }
+        },
+        []
+    );
 
-            setAnalytics(response.data);
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                err.message ||
-                "Unable to load platform analytics."
-            );
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
+    useEffect(() => {
+        mountedRef.current = true;
+
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+        };
     }, []);
 
-    // Fetch analytics whenever the selected filter changes.
+    // Fetch whenever a valid filter changes.
     useEffect(() => {
-        if (!requestParams) {
-            return;
-        }
+        if (!requestParams) return;
 
         fetchAnalytics(requestParams);
     }, [requestParams, fetchAnalytics]);
+
+    const handleRefresh = () => {
+        if (requestParams && !refreshing) {
+            fetchAnalytics(requestParams, true);
+        }
+    };
 
     const handleFilterChange = (value) => {
         setFilterType(value);
     };
 
-    const handleRefresh = () => {
-        if (requestParams) {
-            fetchAnalytics(requestParams, true);
-        }
-    };
+    const isCustomDateIncomplete =
+        filterType === "custom" && (!startDate || !endDate);
 
     const isCustomDateInvalid =
         filterType === "custom" &&
@@ -365,9 +502,15 @@ const PlatformOverviewAnalytics = () => {
         endDate &&
         endDate < startDate;
 
-    const isCustomDateIncomplete =
+    const isCustomDateInFuture =
         filterType === "custom" &&
-        (!startDate || !endDate);
+        ((startDate && startDate > today) ||
+            (endDate && endDate > today));
+
+    const isFilterInvalid =
+        isCustomDateIncomplete ||
+        isCustomDateInvalid ||
+        isCustomDateInFuture;
 
     const selectedRevenue =
         analytics?.selectedPeriodSubscriptionRevenue ??
@@ -382,41 +525,35 @@ const PlatformOverviewAnalytics = () => {
     const periodLabel =
         analytics?.filterLabel || filterDescription;
 
-    if (loading) {
+    const revenueItems = Array.isArray(analytics?.monthlyRevenue)
+        ? analytics.monthlyRevenue
+        : [];
+
+    const growthItems = Array.isArray(
+        analytics?.monthlyOrganizationGrowth
+    )
+        ? analytics.monthlyOrganizationGrowth
+        : [];
+
+    if (loading && !analytics) {
         return (
             <section className="platform-analytics-section">
                 <div className="platform-analytics-loading">
-                    Loading revenue and growth analytics...
+                    <RefreshCw
+                        size={23}
+                        className="platform-spin"
+                    />
+                    <div>
+                        <strong>Loading platform analytics</strong>
+                        <span>
+                            Retrieving subscription revenue and organization
+                            growth...
+                        </span>
+                    </div>
                 </div>
             </section>
         );
     }
-
-    if (error && !analytics) {
-        return (
-            <section className="platform-analytics-section">
-                <div className="platform-analytics-error">
-                    <AlertCircle size={19} />
-                    <span>{error}</span>
-
-                    <button
-                        type="button"
-                        onClick={() => fetchAnalytics(requestParams)}
-                        disabled={!requestParams}
-                    >
-                        Retry
-                    </button>
-                </div>
-            </section>
-        );
-    }
-
-    if (!analytics) {
-        return null;
-    }
-
-    const revenueItems = analytics.monthlyRevenue || [];
-    const growthItems = analytics.monthlyOrganizationGrowth || [];
 
     return (
         <section className="platform-analytics-section">
@@ -427,7 +564,7 @@ const PlatformOverviewAnalytics = () => {
                         Platform Performance
                     </div>
 
-                    <h2>Revenue & Growth Analytics</h2>
+                    <h2>Revenue &amp; Growth Analytics</h2>
 
                     <p>
                         Monitor subscription revenue and organization
@@ -449,40 +586,10 @@ const PlatformOverviewAnalytics = () => {
                 </button>
             </div>
 
-            {/* Date range filters */}
-            <div
-                className="platform-analytics-filters"
-                style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "flex-end",
-                    gap: "14px",
-                    padding: "16px",
-                    marginBottom: "20px",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "10px",
-                    background: "#ffffff",
-                }}
-            >
-                <div style={{ minWidth: "220px", flex: "1" }}>
-                    <label
-                        htmlFor="platformAnalyticsFilter"
-                        style={{
-                            display: "block",
-                            fontSize: "13px",
-                            fontWeight: 600,
-                            marginBottom: "7px",
-                            color: "#374151",
-                        }}
-                    >
-                        <CalendarDays
-                            size={14}
-                            style={{
-                                display: "inline",
-                                verticalAlign: "middle",
-                                marginRight: "5px",
-                            }}
-                        />
+            <div className="platform-analytics-filters">
+                <div className="platform-filter-field platform-filter-period">
+                    <label htmlFor="platformAnalyticsFilter">
+                        <CalendarDays size={14} />
                         Analytics Period
                     </label>
 
@@ -492,21 +599,9 @@ const PlatformOverviewAnalytics = () => {
                         onChange={(event) =>
                             handleFilterChange(event.target.value)
                         }
-                        style={{
-                            width: "100%",
-                            minHeight: "40px",
-                            padding: "8px 10px",
-                            border: "1px solid #d1d5db",
-                            borderRadius: "7px",
-                            background: "#fff",
-                            color: "#111827",
-                        }}
                     >
                         <optgroup label="Monthly">
-                            <option value="months">Last 12 months</option>
-                            <option value="months" disabled>
-                                Select a month range below
-                            </option>
+                            <option value="months">Last N months</option>
                         </optgroup>
 
                         <optgroup label="Calendar Year">
@@ -522,17 +617,8 @@ const PlatformOverviewAnalytics = () => {
                 </div>
 
                 {filterType === "months" && (
-                    <div style={{ minWidth: "170px" }}>
-                        <label
-                            htmlFor="platformAnalyticsMonths"
-                            style={{
-                                display: "block",
-                                fontSize: "13px",
-                                fontWeight: 600,
-                                marginBottom: "7px",
-                                color: "#374151",
-                            }}
-                        >
+                    <div className="platform-filter-field">
+                        <label htmlFor="platformAnalyticsMonths">
                             Number of months
                         </label>
 
@@ -542,36 +628,22 @@ const PlatformOverviewAnalytics = () => {
                             onChange={(event) =>
                                 setSelectedMonths(event.target.value)
                             }
-                            style={{
-                                width: "100%",
-                                minHeight: "40px",
-                                padding: "8px 10px",
-                                border: "1px solid #d1d5db",
-                                borderRadius: "7px",
-                                background: "#fff",
-                            }}
                         >
-                            <option value="1">Last 1 month</option>
-                            <option value="2">Last 2 months</option>
-                            <option value="3">Last 3 months</option>
-                            <option value="6">Last 6 months</option>
-                            <option value="12">Last 12 months</option>
+                            {MONTH_OPTIONS.map((option) => (
+                                <option
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </option>
+                            ))}
                         </select>
                     </div>
                 )}
 
                 {filterType === "year" && (
-                    <div style={{ minWidth: "150px" }}>
-                        <label
-                            htmlFor="platformAnalyticsYear"
-                            style={{
-                                display: "block",
-                                fontSize: "13px",
-                                fontWeight: 600,
-                                marginBottom: "7px",
-                                color: "#374151",
-                            }}
-                        >
+                    <div className="platform-filter-field">
+                        <label htmlFor="platformAnalyticsYear">
                             Select year
                         </label>
 
@@ -581,14 +653,6 @@ const PlatformOverviewAnalytics = () => {
                             onChange={(event) =>
                                 setSelectedYear(event.target.value)
                             }
-                            style={{
-                                width: "100%",
-                                minHeight: "40px",
-                                padding: "8px 10px",
-                                border: "1px solid #d1d5db",
-                                borderRadius: "7px",
-                                background: "#fff",
-                            }}
                         >
                             {yearOptions.map((year) => (
                                 <option key={year} value={year}>
@@ -601,17 +665,8 @@ const PlatformOverviewAnalytics = () => {
 
                 {filterType === "custom" && (
                     <>
-                        <div style={{ minWidth: "160px" }}>
-                            <label
-                                htmlFor="platformAnalyticsStartDate"
-                                style={{
-                                    display: "block",
-                                    fontSize: "13px",
-                                    fontWeight: 600,
-                                    marginBottom: "7px",
-                                    color: "#374151",
-                                }}
-                            >
+                        <div className="platform-filter-field">
+                            <label htmlFor="platformAnalyticsStartDate">
                                 Start date
                             </label>
 
@@ -619,31 +674,15 @@ const PlatformOverviewAnalytics = () => {
                                 id="platformAnalyticsStartDate"
                                 type="date"
                                 value={startDate}
-                                max={new Date().toISOString().slice(0, 10)}
+                                max={today}
                                 onChange={(event) =>
                                     setStartDate(event.target.value)
                                 }
-                                style={{
-                                    width: "100%",
-                                    minHeight: "40px",
-                                    padding: "8px 10px",
-                                    border: "1px solid #d1d5db",
-                                    borderRadius: "7px",
-                                }}
                             />
                         </div>
 
-                        <div style={{ minWidth: "160px" }}>
-                            <label
-                                htmlFor="platformAnalyticsEndDate"
-                                style={{
-                                    display: "block",
-                                    fontSize: "13px",
-                                    fontWeight: 600,
-                                    marginBottom: "7px",
-                                    color: "#374151",
-                                }}
-                            >
+                        <div className="platform-filter-field">
+                            <label htmlFor="platformAnalyticsEndDate">
                                 End date
                             </label>
 
@@ -652,133 +691,165 @@ const PlatformOverviewAnalytics = () => {
                                 type="date"
                                 value={endDate}
                                 min={startDate || undefined}
-                                max={new Date().toISOString().slice(0, 10)}
+                                max={today}
                                 onChange={(event) =>
                                     setEndDate(event.target.value)
                                 }
-                                style={{
-                                    width: "100%",
-                                    minHeight: "40px",
-                                    padding: "8px 10px",
-                                    border: "1px solid #d1d5db",
-                                    borderRadius: "7px",
-                                }}
                             />
                         </div>
                     </>
                 )}
 
-                <div
-                    style={{
-                        flexBasis: "100%",
-                        fontSize: "12px",
-                        color: "#6b7280",
-                    }}
-                >
-                    Showing: <strong>{periodLabel}</strong>
+                <div className="platform-filter-description">
+                    <span>Showing</span>
+                    <strong>{filterDescription}</strong>
+                    {refreshing && (
+                        <span className="platform-filter-updating">
+                            Updating...
+                        </span>
+                    )}
                 </div>
 
                 {isCustomDateIncomplete && (
-                    <div
-                        style={{
-                            flexBasis: "100%",
-                            color: "#b45309",
-                            fontSize: "13px",
-                        }}
-                    >
+                    <p className="platform-filter-message warning">
                         Select both start and end dates to load analytics.
-                    </div>
+                    </p>
                 )}
 
                 {isCustomDateInvalid && (
-                    <div
-                        style={{
-                            flexBasis: "100%",
-                            color: "#dc2626",
-                            fontSize: "13px",
-                        }}
-                    >
+                    <p className="platform-filter-message error">
                         End date cannot be earlier than start date.
-                    </div>
+                    </p>
+                )}
+
+                {isCustomDateInFuture && (
+                    <p className="platform-filter-message error">
+                        Future dates cannot be selected for this report.
+                    </p>
                 )}
             </div>
 
             {error && (
-                <div className="platform-analytics-warning" role="alert">
-                    <AlertCircle size={16} />
-                    {error}
+                <div
+                    className="platform-analytics-error"
+                    role="alert"
+                >
+                    <AlertCircle size={18} />
+                    <span>{error}</span>
+
+                    <button
+                        type="button"
+                        onClick={() => fetchAnalytics(requestParams)}
+                        disabled={!requestParams || refreshing}
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 
-            <div className="platform-analytics-summary">
-                <AnalyticsCard
-                    icon={<Wallet size={21} />}
-                    className="platform-analytics-purple"
-                    label="Total Subscription Revenue"
-                    value={formatCurrency(
-                        analytics.totalSubscriptionRevenue
-                    )}
-                    description="All successfully paid INR orders"
-                />
-
-                <AnalyticsCard
-                    icon={<IndianRupee size={21} />}
-                    className="platform-analytics-green"
-                    label="Selected Period Revenue"
-                    value={formatCurrency(selectedRevenue)}
-                    description={periodLabel}
-                />
-
-                <AnalyticsCard
-                    icon={<Building2 size={21} />}
-                    className="platform-analytics-blue"
-                    label="New Organizations"
-                    value={formatNumber(selectedOrganizations)}
-                    description={periodLabel}
-                />
-
-                <AnalyticsCard
-                    icon={<TrendingUp size={21} />}
-                    className="platform-analytics-orange"
-                    label="Managed Units"
-                    value={formatNumber(analytics.totalManagedUnits)}
-                    description="Distinct units with active ownership"
-                />
-            </div>
-
-            <div className="platform-analytics-chart-grid">
-                <div className="platform-analytics-panel">
-                    <div className="platform-analytics-panel-header">
-                        <div>
-                            <h3>Subscription Revenue</h3>
-                            <p>Monthly paid revenue · {periodLabel}</p>
-                        </div>
-                        <IndianRupee size={20} />
-                    </div>
-
-                    <RevenueChart items={revenueItems} />
-
-                    <div className="platform-chart-footnote">
-                        Only successful INR subscription payments are included.
-                    </div>
+            {isFilterInvalid ? (
+                <div className="platform-analytics-filter-empty">
+                    <CalendarDays size={25} />
+                    <strong>Choose a valid date range</strong>
+                    <span>
+                        Analytics will update automatically once the date
+                        range is complete and valid.
+                    </span>
                 </div>
+            ) : analytics ? (
+                <>
+                    <div className="platform-analytics-summary">
+                        <AnalyticsCard
+                            icon={<Wallet size={21} />}
+                            className="platform-analytics-purple"
+                            label="Total Subscription Revenue"
+                            value={formatCurrency(
+                                analytics.totalSubscriptionRevenue
+                            )}
+                            description="All successfully paid INR orders"
+                        />
 
-                <div className="platform-analytics-panel">
-                    <div className="platform-analytics-panel-header">
-                        <div>
-                            <h3>Organization Growth</h3>
-                            <p>New registrations · {periodLabel}</p>
-                        </div>
-                        <Building2 size={20} />
+                        <AnalyticsCard
+                            icon={<IndianRupee size={21} />}
+                            className="platform-analytics-green"
+                            label="Selected Period Revenue"
+                            value={formatCurrency(selectedRevenue)}
+                            description={periodLabel}
+                        />
+
+                        <AnalyticsCard
+                            icon={<Building2 size={21} />}
+                            className="platform-analytics-blue"
+                            label="New Organizations"
+                            value={formatNumber(selectedOrganizations)}
+                            description={periodLabel}
+                        />
+
+                        <AnalyticsCard
+                            icon={<TrendingUp size={21} />}
+                            className="platform-analytics-orange"
+                            label="Managed Units"
+                            value={formatNumber(analytics.totalManagedUnits)}
+                            description="Distinct units with active ownership"
+                        />
                     </div>
 
-                    <OrganizationGrowthChart items={growthItems} />
+                    <div className="platform-analytics-chart-grid">
+                        <article className="platform-analytics-panel">
+                            <div className="platform-analytics-panel-header">
+                                <div>
+                                    <h3>Subscription Revenue</h3>
+                                    <p>
+                                        Monthly paid revenue · {periodLabel}
+                                    </p>
+                                </div>
 
-                    <div className="platform-chart-footnote">
-                        Based on organization creation dates.
+                                <div className="platform-panel-icon revenue">
+                                    <IndianRupee size={19} />
+                                </div>
+                            </div>
+
+                            <RevenueChart items={revenueItems} />
+
+                            <div className="platform-chart-footnote">
+                                Only successful INR subscription payments are
+                                included.
+                            </div>
+                        </article>
+
+                        <article className="platform-analytics-panel">
+                            <div className="platform-analytics-panel-header">
+                                <div>
+                                    <h3>Organization Growth</h3>
+                                    <p>
+                                        New registrations · {periodLabel}
+                                    </p>
+                                </div>
+
+                                <div className="platform-panel-icon growth">
+                                    <Building2 size={19} />
+                                </div>
+                            </div>
+
+                            <OrganizationGrowthChart
+                                items={growthItems}
+                            />
+
+                            <div className="platform-chart-footnote">
+                                Based on organization creation dates.
+                            </div>
+                        </article>
                     </div>
+                </>
+            ) : (
+                <div className="platform-analytics-filter-empty">
+                    <AlertCircle size={25} />
+                    <strong>Analytics are not available</strong>
+                    <span>
+                        Try refreshing the report or selecting another period.
+                    </span>
                 </div>
-            </div>
+            )}
         </section>
     );
 };

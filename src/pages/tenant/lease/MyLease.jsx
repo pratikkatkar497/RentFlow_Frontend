@@ -1,44 +1,156 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Building2,
     CalendarDays,
     CheckCircle2,
     ChevronRight,
+    Clock3,
     FileText,
     Home,
     IndianRupee,
     RefreshCw,
     User,
     Wallet,
-    XCircle
+    XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { getMyActiveLease } from "../../../services/leaseService";
 import "./MyLease.css";
 
+const getDate = (value) => {
+    if (!value) return null;
+
+    // Parse date-only values locally to avoid timezone shifts.
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        const [year, month, day] = value.split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const formatDate = (value) => {
+    const date = getDate(value);
+
+    if (!date) return "—";
+
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    });
+};
+
+const formatCurrency = (value) => {
+    if (
+        value === null ||
+        value === undefined ||
+        value === "" ||
+        !Number.isFinite(Number(value))
+    ) {
+        return "—";
+    }
+
+    return `₹${Number(value).toLocaleString("en-IN", {
+        maximumFractionDigits: 2,
+    })}`;
+};
+
+const getDaysRemaining = (endDate) => {
+    const end = getDate(endDate);
+
+    if (!end) return null;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
+
+    return Math.ceil((end.getTime() - today.getTime()) / 86400000);
+};
+
+const getProgressPercentage = (startDate, endDate) => {
+    const start = getDate(startDate);
+    const end = getDate(endDate);
+
+    if (!start || !end) return 0;
+
+    const today = new Date();
+    start.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+
+    const total = end.getTime() - start.getTime();
+
+    if (total <= 0) {
+        return today >= end ? 100 : 0;
+    }
+
+    const elapsed = today.getTime() - start.getTime();
+
+    return Math.min(100, Math.max(0, (elapsed / total) * 100));
+};
+
+const getStatusClass = (status) => {
+    switch (String(status || "").toUpperCase()) {
+        case "ACTIVE":
+            return "lease-status-active";
+        case "DRAFT":
+        case "PENDING":
+            return "lease-status-draft";
+        case "TERMINATED":
+            return "lease-status-terminated";
+        case "EXPIRED":
+            return "lease-status-expired";
+        default:
+            return "lease-status-default";
+    }
+};
+
+const getStatusLabel = (status) => {
+    if (!status) return "Unknown";
+
+    return String(status)
+        .toLowerCase()
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (character) => character.toUpperCase());
+};
+
+const getErrorMessage = (error) => {
+    const status = error?.response?.status;
+
+    if (status === 401) {
+        return "Your session has expired. Please log in again.";
+    }
+
+    if (status === 403) {
+        return "You are not authorized to view this lease.";
+    }
+
+    return (
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unable to load your lease details. Please try again."
+    );
+};
+
 const MyLease = () => {
     const navigate = useNavigate();
-
-    const requestControllerRef = useRef(null);
 
     const [lease, setLease] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
+    const requestIdRef = useRef(0);
+    const mountedRef = useRef(false);
+
     const fetchLease = useCallback(async (isRefresh = false) => {
-        // Cancel any previous request before starting another.
-        requestControllerRef.current?.abort();
-
-        const controller = new AbortController();
-        requestControllerRef.current = controller;
-        const { signal } = controller;
-
-        const isCurrentRequest = () =>
-            !signal.aborted &&
-            requestControllerRef.current === controller;
+        const requestId = ++requestIdRef.current;
 
         if (isRefresh) {
             setRefreshing(true);
@@ -49,302 +161,122 @@ const MyLease = () => {
         setError("");
 
         try {
-            const response = await getMyActiveLease({ signal });
+            const response = await getMyActiveLease();
 
-            if (!isCurrentRequest()) return;
+            if (requestId !== requestIdRef.current) return;
 
-            if (!response?.success) {
+            if (response?.success === false) {
                 throw new Error(
                     response?.message || "Unable to fetch lease details."
                 );
             }
 
-            setLease(response.data || null);
+            const leaseData = response?.data ?? response ?? null;
+
+            setLease(
+                leaseData && typeof leaseData === "object" ? leaseData : null
+            );
         } catch (err) {
-            if (
-                !isCurrentRequest() ||
-                signal.aborted ||
-                err?.name === "AbortError" ||
-                err?.code === "ERR_CANCELED"
-            ) {
-                return;
-            }
+            if (requestId !== requestIdRef.current) return;
 
-            console.error("Failed to fetch tenant lease:", err);
-
-            if (err.response?.status === 401) {
-                setError("Your session has expired. Please login again.");
-            } else if (err.response?.status === 403) {
-                setError("You are not authorized to view this lease.");
-            } else if (err.response?.status === 404) {
+            if (err?.response?.status === 404) {
                 setLease(null);
                 setError("");
             } else {
-                setError(
-                    err.response?.data?.message ||
-                    err.message ||
-                    "Unable to load your lease details."
-                );
+                setError(getErrorMessage(err));
             }
+
+            console.error("Failed to fetch tenant lease:", err);
         } finally {
-            if (isCurrentRequest()) {
+            if (mountedRef.current && requestId === requestIdRef.current) {
                 setLoading(false);
                 setRefreshing(false);
-                requestControllerRef.current = null;
             }
         }
     }, []);
 
     useEffect(() => {
+        mountedRef.current = true;
         fetchLease();
 
         return () => {
-            requestControllerRef.current?.abort();
-            requestControllerRef.current = null;
+            mountedRef.current = false;
+            requestIdRef.current += 1;
         };
     }, [fetchLease]);
 
-    const formatCurrency = (value) => {
-        if (
-            value === null ||
-            value === undefined ||
-            value === "" ||
-            Number.isNaN(Number(value))
-        ) {
-            return "—";
-        }
+    const daysRemaining = useMemo(
+        () => getDaysRemaining(lease?.endDate),
+        [lease?.endDate]
+    );
 
-        return `₹${Number(value).toLocaleString("en-IN", {
-            maximumFractionDigits: 2
-        })}`;
-    };
+    const progressPercentage = useMemo(
+        () => getProgressPercentage(lease?.startDate, lease?.endDate),
+        [lease?.startDate, lease?.endDate]
+    );
 
-    const formatDate = (dateString) => {
-        if (!dateString) {
-            return "—";
-        }
+    const remainingLabel = useMemo(() => {
+        if (daysRemaining === null) return "End date unavailable";
+        if (daysRemaining < 0) return "Lease period ended";
+        if (daysRemaining === 0) return "Ends today";
+        if (daysRemaining === 1) return "1 day remaining";
 
-        const parts = dateString.split("-");
+        return `${daysRemaining} days remaining`;
+    }, [daysRemaining]);
 
-        if (parts.length !== 3) {
-            return "—";
-        }
-
-        const [year, month, day] = parts;
-
-        const date = new Date(
-            Number(year),
-            Number(month) - 1,
-            Number(day)
-        );
-
-        if (Number.isNaN(date.getTime())) {
-            return "—";
-        }
-
-        return date.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric"
-        });
-    };
-
-    const getDaysRemaining = (endDate) => {
-        if (!endDate) {
-            return null;
-        }
-
-        const parts = endDate.split("-");
-
-        if (parts.length !== 3) {
-            return null;
-        }
-
-        const [year, month, day] = parts;
-
-        const end = new Date(
-            Number(year),
-            Number(month) - 1,
-            Number(day)
-        );
-
-        const today = new Date();
-
-        today.setHours(0, 0, 0, 0);
-        end.setHours(0, 0, 0, 0);
-
-        const difference = end.getTime() - today.getTime();
-
-        return Math.ceil(
-            difference / (1000 * 60 * 60 * 24)
-        );
-    };
-
-    const getLeaseStatusClass = (status) => {
-        switch (status) {
-            case "ACTIVE":
-                return "lease-status-active";
-
-            case "DRAFT":
-                return "lease-status-draft";
-
-            case "TERMINATED":
-                return "lease-status-terminated";
-
-            case "EXPIRED":
-                return "lease-status-expired";
-
-            default:
-                return "lease-status-default";
-        }
-    };
-
-    const getLeaseStatusLabel = (status) => {
-        if (!status) {
-            return "Unknown";
-        }
-
-        return status
-            .toLowerCase()
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (char) => char.toUpperCase());
-    };
-
-    const getRemainingLabel = () => {
-        const days = getDaysRemaining(lease?.endDate);
-
-        if (days === null) {
-            return "—";
-        }
-
-        if (days < 0) {
-            return "Expired";
-        }
-
-        if (days === 0) {
-            return "Ends today";
-        }
-
-        if (days === 1) {
-            return "1 day remaining";
-        }
-
-        return `${days} days remaining`;
-    };
-
-    const getRemainingClass = () => {
-        const days = getDaysRemaining(lease?.endDate);
-
-        if (days === null) {
-            return "";
-        }
-
-        if (days <= 7) {
-            return "lease-expiry-warning";
-        }
-
-        if (days <= 30) {
-            return "lease-expiry-attention";
-        }
+    const remainingClass = useMemo(() => {
+        if (daysRemaining === null) return "";
+        if (daysRemaining <= 7) return "lease-expiry-warning";
+        if (daysRemaining <= 30) return "lease-expiry-attention";
 
         return "lease-expiry-safe";
-    };
+    }, [daysRemaining]);
 
-    const getProgressPercentage = () => {
-        if (!lease?.startDate || !lease?.endDate) {
-            return 0;
-        }
+    const showSkeleton = loading && !lease;
 
-        const startParts = lease.startDate.split("-");
-        const endParts = lease.endDate.split("-");
-
-        if (
-            startParts.length !== 3 ||
-            endParts.length !== 3
-        ) {
-            return 0;
-        }
-
-        const start = new Date(
-            Number(startParts[0]),
-            Number(startParts[1]) - 1,
-            Number(startParts[2])
-        );
-
-        const end = new Date(
-            Number(endParts[0]),
-            Number(endParts[1]) - 1,
-            Number(endParts[2])
-        );
-
-        const today = new Date();
-
-        start.setHours(0, 0, 0, 0);
-        end.setHours(0, 0, 0, 0);
-        today.setHours(0, 0, 0, 0);
-
-        const total = end.getTime() - start.getTime();
-
-        if (total <= 0) {
-            return 100;
-        }
-
-        const elapsed = today.getTime() - start.getTime();
-
-        const percentage = (elapsed / total) * 100;
-
-        return Math.min(100, Math.max(0, percentage));
-    };
-
-    if (loading) {
+    if (showSkeleton) {
         return (
-            <div className="my-lease-page">
+            <main className="my-lease-page">
                 <div className="my-lease-header">
                     <div>
-                        <div className="lease-skeleton skeleton-title"></div>
-                        <div className="lease-skeleton skeleton-subtitle"></div>
+                        <div className="lease-skeleton skeleton-title" />
+                        <div className="lease-skeleton skeleton-subtitle" />
                     </div>
-
-                    <div className="lease-skeleton skeleton-button"></div>
+                    <div className="lease-skeleton skeleton-button" />
                 </div>
 
                 <div className="lease-skeleton-overview">
-                    <div className="lease-skeleton skeleton-icon"></div>
-
+                    <div className="lease-skeleton skeleton-icon" />
                     <div className="lease-skeleton-content">
-                        <div className="lease-skeleton skeleton-small"></div>
-                        <div className="lease-skeleton skeleton-hero-title"></div>
-                        <div className="lease-skeleton skeleton-hero-text"></div>
+                        <div className="lease-skeleton skeleton-small" />
+                        <div className="lease-skeleton skeleton-hero-title" />
+                        <div className="lease-skeleton skeleton-hero-text" />
                     </div>
                 </div>
 
                 <div className="lease-skeleton-grid">
-                    <div className="lease-skeleton-panel">
-                        <div className="lease-skeleton skeleton-panel-title"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                    </div>
-
-                    <div className="lease-skeleton-panel">
-                        <div className="lease-skeleton skeleton-panel-title"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                        <div className="lease-skeleton skeleton-row"></div>
-                    </div>
+                    {[1, 2].map((item) => (
+                        <div className="lease-skeleton-panel" key={item}>
+                            <div className="lease-skeleton skeleton-panel-title" />
+                            <div className="lease-skeleton skeleton-row" />
+                            <div className="lease-skeleton skeleton-row" />
+                            <div className="lease-skeleton skeleton-row" />
+                        </div>
+                    ))}
                 </div>
-            </div>
+            </main>
         );
     }
 
     return (
-        <div className="my-lease-page">
-            {/* HEADER */}
-            <div className="my-lease-header">
+        <main className="my-lease-page">
+            <header className="my-lease-header">
                 <div>
+                    <span className="my-lease-eyebrow">TENANT PORTAL</span>
                     <h1>My Lease</h1>
                     <p>
-                        View your current rental agreement and lease details.
+                        View your rental agreement, lease period, and financial
+                        details in one place.
                     </p>
                 </div>
 
@@ -353,51 +285,49 @@ const MyLease = () => {
                     className="lease-refresh-btn"
                     onClick={() => fetchLease(true)}
                     disabled={refreshing}
+                    aria-label="Refresh lease details"
                 >
                     <RefreshCw
-                        size={17}
+                        size={16}
                         className={refreshing ? "refresh-spinning" : ""}
                     />
-
-                    <span>
-                        {refreshing ? "Refreshing..." : "Refresh"}
-                    </span>
+                    <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
                 </button>
-            </div>
+            </header>
 
-            {/* ERROR */}
             {error && (
-                <div className="lease-error-state">
+                <section className="lease-error-state" role="alert">
                     <div className="lease-error-icon">
-                        <XCircle size={28} />
+                        <XCircle size={24} />
                     </div>
 
                     <div className="lease-error-content">
                         <h3>Unable to load lease</h3>
                         <p>{error}</p>
-
-                        <button
-                            type="button"
-                            onClick={() => fetchLease()}
-                        >
-                            Try Again
-                        </button>
                     </div>
-                </div>
+
+                    <button
+                        type="button"
+                        onClick={() => fetchLease()}
+                        disabled={loading}
+                    >
+                        Try again
+                    </button>
+                </section>
             )}
 
-            {/* NO ACTIVE LEASE */}
             {!error && !lease && (
-                <div className="lease-empty-state">
+                <section className="lease-empty-state">
                     <div className="lease-empty-icon">
                         <FileText size={34} />
                     </div>
 
+                    <span className="lease-empty-eyebrow">LEASE INFORMATION</span>
                     <h2>No Active Lease</h2>
-
                     <p>
-                        You currently don't have an active lease associated
-                        with your tenant account.
+                        There is currently no active lease associated with your
+                        tenant account. Your lease details will appear here
+                        once an active lease is assigned to you.
                     </p>
 
                     <button
@@ -405,42 +335,40 @@ const MyLease = () => {
                         onClick={() => navigate("/tenant/property")}
                     >
                         View My Property
+                        <ChevronRight size={17} />
                     </button>
-                </div>
+                </section>
             )}
 
-            {/* LEASE */}
             {!error && lease && (
                 <>
-                    {/* OVERVIEW */}
                     <section className="lease-overview-card">
                         <div className="lease-overview-icon">
-                            <FileText size={29} />
+                            <FileText size={28} />
                         </div>
 
                         <div className="lease-overview-main">
                             <div className="lease-overview-title-row">
-                                <div>
+                                <div className="lease-overview-heading">
                                     <span className="lease-eyebrow">
-                                        Current Lease
+                                        CURRENT RENTAL AGREEMENT
                                     </span>
-
-                                    <h2>{lease.propertyName}</h2>
+                                    <h2>{lease.propertyName || "My Property"}</h2>
                                 </div>
 
                                 <span
-                                    className={`lease-status-badge ${getLeaseStatusClass(
+                                    className={`lease-status-badge ${getStatusClass(
                                         lease.status
                                     )}`}
                                 >
                                     <CheckCircle2 size={14} />
-                                    {getLeaseStatusLabel(lease.status)}
+                                    {getStatusLabel(lease.status)}
                                 </span>
                             </div>
 
                             <p className="lease-overview-description">
-                                Your current rental agreement for{" "}
-                                <strong>{lease.propertyName}</strong>.
+                                Your current rental agreement and lease
+                                information.
                             </p>
 
                             <div className="lease-overview-meta">
@@ -449,162 +377,131 @@ const MyLease = () => {
                                     {formatDate(lease.startDate)}
                                 </span>
 
-                                <span className="lease-meta-separator">
-                                    →
-                                </span>
+                                <span className="lease-meta-separator">→</span>
 
                                 <span>
                                     <CalendarDays size={15} />
                                     {formatDate(lease.endDate)}
                                 </span>
 
-                                <span
-                                    className={`lease-remaining ${getRemainingClass()}`}
-                                >
-                                    {getRemainingLabel()}
-                                </span>
+                                {daysRemaining !== null && (
+                                    <span
+                                        className={`lease-remaining ${remainingClass}`}
+                                    >
+                                        <Clock3 size={13} />
+                                        {remainingLabel}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </section>
 
-                    {/* FINANCIAL CARDS */}
                     <section className="lease-financial-grid">
-                        <div className="lease-financial-card">
+                        <article className="lease-financial-card">
                             <div className="lease-financial-icon rent">
-                                <IndianRupee size={19} />
+                                <IndianRupee size={20} />
                             </div>
 
-                            <div>
+                            <div className="lease-financial-content">
                                 <span>Monthly Rent</span>
-
-                                <strong>
-                                    {formatCurrency(lease.monthlyRent)}
-                                </strong>
-
-                                <small>
-                                    Rental amount per month
-                                </small>
+                                <strong>{formatCurrency(lease.monthlyRent)}</strong>
+                                <small>Rental amount per month</small>
                             </div>
-                        </div>
+                        </article>
 
-                        <div className="lease-financial-card">
+                        <article className="lease-financial-card">
                             <div className="lease-financial-icon deposit">
-                                <Wallet size={19} />
+                                <Wallet size={20} />
                             </div>
 
-                            <div>
+                            <div className="lease-financial-content">
                                 <span>Security Deposit</span>
-
                                 <strong>
                                     {formatCurrency(lease.securityDeposit)}
                                 </strong>
-
-                                <small>
-                                    Lease security deposit
-                                </small>
+                                <small>Lease security deposit</small>
                             </div>
-                        </div>
+                        </article>
                     </section>
 
-                    {/* MAIN INFORMATION */}
                     <div className="lease-content-grid">
-                        {/* LEASE INFORMATION */}
                         <section className="lease-panel">
                             <div className="lease-panel-header">
                                 <div className="lease-panel-icon">
                                     <FileText size={18} />
                                 </div>
-
                                 <div>
                                     <h3>Lease Information</h3>
-                                    <p>
-                                        Details of your rental agreement
-                                    </p>
+                                    <p>Your rental agreement details</p>
                                 </div>
                             </div>
 
                             <div className="lease-details-list">
                                 <div className="lease-detail-row">
                                     <span>Lease ID</span>
-                                    <strong>
-                                        #{lease.id ?? "—"}
-                                    </strong>
+                                    <strong>#{lease.id ?? "—"}</strong>
                                 </div>
 
                                 <div className="lease-detail-row">
                                     <span>Property</span>
-                                    <strong>
+                                    <strong title={lease.propertyName || "—"}>
                                         {lease.propertyName || "—"}
                                     </strong>
                                 </div>
 
                                 <div className="lease-detail-row">
                                     <span>Tenant</span>
-                                    <strong>
+                                    <strong title={lease.tenantName || "—"}>
                                         {lease.tenantName || "—"}
                                     </strong>
                                 </div>
 
                                 <div className="lease-detail-row">
                                     <span>Lease Start</span>
-                                    <strong>
-                                        {formatDate(lease.startDate)}
-                                    </strong>
+                                    <strong>{formatDate(lease.startDate)}</strong>
                                 </div>
 
                                 <div className="lease-detail-row">
                                     <span>Lease End</span>
-                                    <strong>
-                                        {formatDate(lease.endDate)}
-                                    </strong>
+                                    <strong>{formatDate(lease.endDate)}</strong>
                                 </div>
 
                                 <div className="lease-detail-row">
-                                    <span>Status</span>
-
+                                    <span>Lease Status</span>
                                     <strong>
                                         <span
-                                            className={`lease-inline-status ${getLeaseStatusClass(
+                                            className={`lease-inline-status ${getStatusClass(
                                                 lease.status
                                             )}`}
                                         >
-                                            {getLeaseStatusLabel(lease.status)}
+                                            {getStatusLabel(lease.status)}
                                         </span>
                                     </strong>
                                 </div>
                             </div>
                         </section>
 
-                        {/* PROPERTY */}
                         <section className="lease-panel">
                             <div className="lease-panel-header">
                                 <div className="lease-panel-icon property">
                                     <Building2 size={18} />
                                 </div>
-
                                 <div>
                                     <h3>Rental Property</h3>
-                                    <p>
-                                        Property linked to this lease
-                                    </p>
+                                    <p>Property linked to this lease</p>
                                 </div>
                             </div>
 
                             <div className="lease-property-card">
                                 <div className="lease-property-icon">
-                                    <Home size={21} />
+                                    <Home size={22} />
                                 </div>
 
-                                <div>
-                                    <span>Property</span>
-
-                                    <strong>
-                                        {lease.propertyName || "—"}
-                                    </strong>
-
+                                <div className="lease-property-info">
+                                    <span>YOUR PROPERTY</span>
+                                    <strong>{lease.propertyName || "—"}</strong>
                                     <small>
-                                        Property ID:{" "}
-                                        {lease.propertyId ?? "—"}
+                                        Property ID: {lease.propertyId ?? "—"}
                                     </small>
                                 </div>
                             </div>
@@ -612,9 +509,7 @@ const MyLease = () => {
                             <button
                                 type="button"
                                 className="lease-property-link"
-                                onClick={() =>
-                                    navigate("/tenant/property")
-                                }
+                                onClick={() => navigate("/tenant/property")}
                             >
                                 <span>View property details</span>
                                 <ChevronRight size={16} />
@@ -622,18 +517,14 @@ const MyLease = () => {
                         </section>
                     </div>
 
-                    {/* TIMELINE */}
                     <section className="lease-timeline-panel">
                         <div className="lease-panel-header">
                             <div className="lease-panel-icon timeline">
                                 <CalendarDays size={18} />
                             </div>
-
                             <div>
                                 <h3>Lease Timeline</h3>
-                                <p>
-                                    Progress of your current lease period
-                                </p>
+                                <p>Progress through your current lease period</p>
                             </div>
                         </div>
 
@@ -642,124 +533,98 @@ const MyLease = () => {
                                 <div className="timeline-dot">
                                     <CheckCircle2 size={14} />
                                 </div>
-
                                 <div>
                                     <span>Lease Started</span>
-                                    <strong>
-                                        {formatDate(lease.startDate)}
-                                    </strong>
+                                    <strong>{formatDate(lease.startDate)}</strong>
                                 </div>
                             </div>
 
                             <div className="timeline-progress">
-                                <div className="timeline-track">
+                                <div
+                                    className="timeline-track"
+                                    role="progressbar"
+                                    aria-label="Lease period elapsed"
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-valuenow={Math.round(progressPercentage)}
+                                >
                                     <div
                                         className="timeline-fill"
                                         style={{
-                                            width: `${getProgressPercentage()}%`
+                                            width: `${progressPercentage}%`,
                                         }}
-                                    ></div>
+                                    />
                                 </div>
-
-                                <span>
-                                    {Math.round(getProgressPercentage())}
-                                    % elapsed
-                                </span>
+                                <span>{Math.round(progressPercentage)}% elapsed</span>
                             </div>
 
                             <div className="timeline-date end">
                                 <div className="timeline-dot">
                                     <CalendarDays size={14} />
                                 </div>
-
                                 <div>
                                     <span>Lease Ends</span>
-                                    <strong>
-                                        {formatDate(lease.endDate)}
-                                    </strong>
+                                    <strong>{formatDate(lease.endDate)}</strong>
                                 </div>
                             </div>
                         </div>
                     </section>
 
-                    {/* QUICK ACTIONS */}
                     <section className="lease-quick-actions">
                         <div className="lease-quick-heading">
                             <div>
                                 <h3>Quick Actions</h3>
-                                <p>
-                                    Access other rental management sections
-                                </p>
+                                <p>Access other sections of your tenant portal</p>
                             </div>
                         </div>
 
                         <div className="lease-actions-grid">
                             <button
                                 type="button"
-                                onClick={() =>
-                                    navigate("/tenant/payments")
-                                }
+                                onClick={() => navigate("/tenant/payments")}
                             >
                                 <div className="lease-action-icon payment">
                                     <IndianRupee size={18} />
                                 </div>
-
                                 <div>
                                     <strong>Payments</strong>
-                                    <span>
-                                        View rent and payment history
-                                    </span>
+                                    <span>View rent and payment history</span>
                                 </div>
-
                                 <ChevronRight size={17} />
                             </button>
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    navigate("/tenant/maintenance")
-                                }
+                                onClick={() => navigate("/tenant/maintenance")}
                             >
                                 <div className="lease-action-icon maintenance">
                                     <Building2 size={18} />
                                 </div>
-
                                 <div>
                                     <strong>Maintenance</strong>
-                                    <span>
-                                        View maintenance requests
-                                    </span>
+                                    <span>View your maintenance requests</span>
                                 </div>
-
                                 <ChevronRight size={17} />
                             </button>
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    navigate("/tenant/property")
-                                }
+                                onClick={() => navigate("/tenant/property")}
                             >
                                 <div className="lease-action-icon property">
                                     <Home size={18} />
                                 </div>
-
                                 <div>
                                     <strong>My Property</strong>
-                                    <span>
-                                        View property information
-                                    </span>
+                                    <span>View your property information</span>
                                 </div>
-
                                 <ChevronRight size={17} />
                             </button>
                         </div>
                     </section>
 
-                    {/* LEASE FOOTER */}
                     <div className="lease-footer-info">
-                        <User size={14} />
-
+                        <User size={15} />
                         <span>
                             This lease is associated with{" "}
                             <strong>
@@ -770,7 +635,7 @@ const MyLease = () => {
                     </div>
                 </>
             )}
-        </div>
+        </main>
     );
 };
 

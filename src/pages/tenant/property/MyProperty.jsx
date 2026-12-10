@@ -2,63 +2,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Building2,
+  CheckCircle2,
   ChevronRight,
+  FileText,
   Home,
   MapPin,
+  MapPinned,
   RefreshCw,
   UserRound,
   XCircle,
-  Layers,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-
 import { getMyProperty } from "../../../services/propertyService";
-import { getMyTenantProfile } from "../../../services/tenantService";
-
 import "./MyProperty.css";
-
-const unwrapData = (response) => {
-  let data = response;
-
-  for (let i = 0; i < 3; i += 1) {
-    if (
-      data &&
-      typeof data === "object" &&
-      data.id !== undefined &&
-      data.id !== null
-    ) {
-      return data;
-    }
-
-    if (data?.data !== undefined) {
-      data = data.data;
-      continue;
-    }
-
-    break;
-  }
-
-  return null;
-};
 
 const getFullAddress = (property) => {
   if (!property) return "Address not available";
 
-  return [
+  const parts = [
     property.addressLine1,
     property.addressLine2,
     property.city,
     property.state,
     property.postalCode,
     property.country,
-  ]
-    .filter(
-      (value) =>
-        value !== null &&
-        value !== undefined &&
-        String(value).trim() !== ""
-    )
-    .join(", ") || "Address not available";
+  ];
+
+  const address = parts
+    .filter((value) => value !== null && value !== undefined && String(value).trim())
+    .map((value) => String(value).trim());
+
+  return address.length ? address.join(", ") : "Address not available";
 };
 
 const formatLabel = (value) => {
@@ -73,129 +47,153 @@ const formatLabel = (value) => {
     .join(" ");
 };
 
-const isRequestCancelled = (error) =>
-  error?.name === "AbortError" ||
-  error?.name === "CanceledError" ||
-  error?.code === "ERR_CANCELED";
+const getStatusClass = (status) => {
+  switch (String(status || "").toUpperCase()) {
+    case "ACTIVE":
+    case "AVAILABLE":
+      return "status-active";
+    case "OCCUPIED":
+      return "status-occupied";
+    case "PENDING":
+      return "status-pending";
+    case "INACTIVE":
+    case "MAINTENANCE":
+      return "status-inactive";
+    default:
+      return "status-default";
+  }
+};
+
+const extractProperty = (response) => {
+  let data = response;
+
+  for (let index = 0; index < 4; index += 1) {
+    if (
+      data &&
+      typeof data === "object" &&
+      !Array.isArray(data) &&
+      data.id !== null &&
+      data.id !== undefined
+    ) {
+      return data;
+    }
+
+    if (data && typeof data === "object" && data.data !== undefined) {
+      data = data.data;
+      continue;
+    }
+
+    break;
+  }
+
+  return null;
+};
+
+const getErrorMessage = (error) => {
+  const status = error?.response?.status;
+  const serverMessage = error?.response?.data?.message;
+
+  if (status === 401) {
+    return "Your session has expired. Please log in again.";
+  }
+
+  if (status === 403) {
+    return "You are not authorized to view this property.";
+  }
+
+  if (status === 404) {
+    return "No property is currently assigned to your tenant account.";
+  }
+
+  return (
+    serverMessage ||
+    error?.message ||
+    "Unable to load your property details. Please try again."
+  );
+};
 
 function MyProperty() {
   const [property, setProperty] = useState(null);
-  const [tenant, setTenant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const requestControllerRef = useRef(null);
   const requestIdRef = useRef(0);
+  const mountedRef = useRef(false);
 
   const fetchProperty = useCallback(async (isRefresh = false) => {
-    requestControllerRef.current?.abort();
+    const requestId = ++requestIdRef.current;
 
-    const controller = new AbortController();
-    const requestId = requestIdRef.current + 1;
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
 
-    requestIdRef.current = requestId;
-    requestControllerRef.current = controller;
-
-    const isCurrentRequest = () =>
-      requestIdRef.current === requestId &&
-      !controller.signal.aborted;
+    setError("");
 
     try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+      const response = await getMyProperty();
+      const propertyData = extractProperty(response);
+
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
       }
-
-      setError("");
-
-      const [propertyResponse, tenantResponse] = await Promise.all([
-        getMyProperty({ signal: controller.signal }),
-        getMyTenantProfile({ signal: controller.signal }),
-      ]);
-
-      if (!isCurrentRequest()) return;
-
-      const propertyData = unwrapData(propertyResponse);
-      const tenantData = unwrapData(tenantResponse);
 
       if (!propertyData) {
-        throw new Error("Property details were not returned by the server.");
-      }
-
-      if (!tenantData) {
-        throw new Error("Your tenant details could not be loaded.");
+        setProperty(null);
+        setError(
+          "The server did not return valid property details. Please refresh or contact your property owner."
+        );
+        return;
       }
 
       setProperty(propertyData);
-      setTenant(tenantData);
+      setError("");
     } catch (err) {
-      if (!isCurrentRequest() || isRequestCancelled(err)) return;
-
-      const status = err?.response?.status;
-      const serverMessage = err?.response?.data?.message;
-
-      if (status === 401) {
-        setError("Your session has expired. Please log in again.");
-      } else if (status === 403) {
-        setError("You are not authorized to view these details.");
-      } else if (status === 404) {
-        setError(
-          "Property or tenant details were not found. Please contact your property owner."
-        );
-      } else {
-        setError(
-          serverMessage ||
-            err?.message ||
-            "Unable to load your property details. Please try again."
-        );
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
       }
 
-      setProperty(null);
-      setTenant(null);
+      const message = getErrorMessage(err);
+
+      // Keep previously loaded information visible if a refresh fails.
+      setError(message);
+
+      if (!property) {
+        setProperty(null);
+      }
     } finally {
-      if (isCurrentRequest()) {
+      if (mountedRef.current && requestId === requestIdRef.current) {
         setLoading(false);
         setRefreshing(false);
-        requestControllerRef.current = null;
       }
     }
-  }, []);
+  }, [property]);
 
   useEffect(() => {
+    mountedRef.current = true;
     fetchProperty();
 
     return () => {
-      requestControllerRef.current?.abort();
-      requestControllerRef.current = null;
+      mountedRef.current = false;
       requestIdRef.current += 1;
     };
   }, [fetchProperty]);
 
-  const handleRefresh = () => fetchProperty(true);
+  const address = getFullAddress(property);
 
-  if (loading) {
+  if (loading && !property) {
     return (
       <div className="my-property-page">
-        <div className="my-property-header">
-          <div>
-            <h1>My Property</h1>
-            <p>Details about the property you are staying in.</p>
-          </div>
-        </div>
-
+        <PageHeader />
         <div className="property-loading-card">
-          <div className="property-skeleton property-skeleton-title" />
-          <div className="property-skeleton property-skeleton-text" />
-          <div className="property-skeleton property-skeleton-text short" />
-
+          <div className="property-skeleton property-skeleton-hero" />
+          <div className="property-skeleton property-skeleton-line" />
+          <div className="property-skeleton property-skeleton-line short" />
           <div className="property-skeleton-grid">
             {[1, 2, 3, 4].map((item) => (
-              <div
-                className="property-skeleton property-skeleton-box"
-                key={item}
-              />
+              <div className="property-skeleton property-skeleton-box" key={item} />
             ))}
           </div>
         </div>
@@ -203,40 +201,27 @@ function MyProperty() {
     );
   }
 
-  if (error) {
+  if (!property && error) {
     return (
       <div className="my-property-page">
-        <div className="my-property-header">
-          <div>
-            <h1>My Property</h1>
-            <p>Details about the property you are staying in.</p>
-          </div>
-
-          <button
-            type="button"
-            className="property-refresh-button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-          >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "spin" : ""}
-            />
-            {refreshing ? "Refreshing..." : "Retry"}
-          </button>
-        </div>
+        <PageHeader
+          onRefresh={() => fetchProperty(true)}
+          refreshing={refreshing}
+        />
 
         <div className="property-message-card property-error-card">
-          <XCircle size={42} />
-          <h2>Unable to Load Details</h2>
+          <div className="property-message-icon error-icon">
+            <XCircle size={30} />
+          </div>
+          <h2>Unable to Load Property</h2>
           <p>{error}</p>
-
           <button
             type="button"
             className="property-primary-button"
-            onClick={handleRefresh}
+            onClick={() => fetchProperty(true)}
             disabled={refreshing}
           >
+            <RefreshCw size={16} className={refreshing ? "spin" : ""} />
             {refreshing ? "Trying Again..." : "Try Again"}
           </button>
         </div>
@@ -244,38 +229,24 @@ function MyProperty() {
     );
   }
 
-  if (!property || !tenant) {
+  if (!property) {
     return (
       <div className="my-property-page">
-        <div className="my-property-header">
-          <div>
-            <h1>My Property</h1>
-            <p>Details about the property you are staying in.</p>
-          </div>
-
-          <button
-            type="button"
-            className="property-refresh-button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
-        </div>
+        <PageHeader
+          onRefresh={() => fetchProperty(true)}
+          refreshing={refreshing}
+        />
 
         <div className="property-message-card">
-          <Building2 size={46} />
+          <div className="property-message-icon">
+            <Building2 size={30} />
+          </div>
           <h2>No Property Assigned</h2>
           <p>
             No property is currently associated with your tenant account.
-            Please contact your property owner.
+            Please contact your property owner for assistance.
           </p>
-
-          <Link
-            to="/tenant/dashboard"
-            className="property-primary-button"
-          >
+          <Link to="/tenant/dashboard" className="property-primary-button">
             Back to Dashboard
             <ChevronRight size={17} />
           </Link>
@@ -284,133 +255,253 @@ function MyProperty() {
     );
   }
 
-  const address = getFullAddress(property);
-
-  const hasUnitNumber =
-    tenant.unitNumber !== null &&
-    tenant.unitNumber !== undefined &&
-    String(tenant.unitNumber).trim() !== "";
-
-  const hasFloorNumber =
-    tenant.floorNumber !== null &&
-    tenant.floorNumber !== undefined;
-
-  const hasOwnerName =
-    property.ownerName &&
-    String(property.ownerName).trim() !== "";
-
   return (
     <div className="my-property-page">
-      <div className="my-property-header">
-        <div>
-          <div className="property-breadcrumb">
-            <Link to="/tenant/dashboard">Dashboard</Link>
-            <ChevronRight size={14} />
-            <span>My Property</span>
-          </div>
+      <PageHeader
+        onRefresh={() => fetchProperty(true)}
+        refreshing={refreshing}
+      />
 
-          <h1>My Property</h1>
-          <p>Information about your home and assigned unit.</p>
+      {error && (
+        <div className="property-refresh-error" role="alert">
+          <XCircle size={17} />
+          <span>{error}</span>
+          <button type="button" onClick={() => fetchProperty(true)} disabled={refreshing}>
+            Retry
+          </button>
         </div>
+      )}
 
-        <button
-          type="button"
-          className="property-refresh-button"
-          onClick={handleRefresh}
-          disabled={refreshing}
-        >
-          <RefreshCw
-            size={16}
-            className={refreshing ? "spin" : ""}
-          />
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
-      </div>
-
-      {/* Property overview */}
+      {/* Main property summary */}
       <section className="property-hero-card">
         <div className="property-hero-icon">
-          <Building2 size={35} />
+          <Building2 size={34} />
         </div>
 
         <div className="property-hero-content">
           <div className="property-title-row">
-            <h2>{property.propertyName || "My Property"}</h2>
+            <div>
+              <span className="property-eyebrow">YOUR CURRENT PROPERTY</span>
+              <h2>{property.propertyName || "My Property"}</h2>
+            </div>
+
+            {property.status && (
+              <span className={`property-status-badge ${getStatusClass(property.status)}`}>
+                {formatLabel(property.status)}
+              </span>
+            )}
           </div>
 
           <p className="property-address">
-            <MapPin size={17} />
+            <MapPin size={18} />
             <span>{address}</span>
           </p>
 
           <div className="property-hero-tags">
-            <span>
-              <Home size={15} />
-              {formatLabel(property.propertyType)}
-            </span>
+            {property.propertyType && (
+              <span>
+                <Home size={15} />
+                {formatLabel(property.propertyType)}
+              </span>
+            )}
+            {property.id !== undefined && property.id !== null && (
+              <span>Property ID: {property.id}</span>
+            )}
           </div>
         </div>
       </section>
 
       <div className="property-content-grid">
-        {/* Assigned unit */}
+        {/* Property information */}
         <section className="property-section-card">
-          <div className="property-section-heading">
-            <div className="property-section-icon">
-              <Layers size={20} />
-            </div>
+          <SectionHeading
+            icon={<Home size={19} />}
+            title="Property Information"
+            subtitle="Basic details about your property"
+          />
 
-            <div>
-              <h3>Your Assigned Unit</h3>
-              <p>Details of the unit assigned to you</p>
-            </div>
+          <div className="property-details-grid">
+            <DetailItem
+              label="Property Name"
+              value={property.propertyName}
+            />
+            <DetailItem
+              label="Property ID"
+              value={property.id}
+            />
+            <DetailItem
+              label="Property Type"
+              value={formatLabel(property.propertyType)}
+            />
+            <DetailItem
+              label="Property Status"
+              value={formatLabel(property.status)}
+            />
+          </div>
+        </section>
+
+        {/* Address */}
+        <section className="property-section-card">
+          <SectionHeading
+            icon={<MapPinned size={19} />}
+            title="Property Address"
+            subtitle="Location of your rented property"
+            iconClass="address-icon"
+          />
+
+          <div className="property-address-panel">
+            <MapPin size={21} />
+            <p>{address}</p>
           </div>
 
           <div className="property-details-grid">
-            <div className="property-detail-item">
-              <span>Unit Number</span>
-              <strong>
-                {hasUnitNumber ? tenant.unitNumber : "Not assigned"}
-              </strong>
-            </div>
-
-            {hasFloorNumber && (
-              <div className="property-detail-item">
-                <span>Floor</span>
-                <strong>{tenant.floorNumber}</strong>
-              </div>
-            )}
+            <DetailItem label="Address Line 1" value={property.addressLine1} />
+            <DetailItem label="Address Line 2" value={property.addressLine2} />
+            <DetailItem label="City" value={property.city} />
+            <DetailItem label="State" value={property.state} />
+            <DetailItem label="Postal Code" value={property.postalCode} />
+            <DetailItem label="Country" value={property.country} />
           </div>
         </section>
 
-        {/* Property owner */}
+        {/* Owner information */}
         <section className="property-section-card">
-          <div className="property-section-heading">
-            <div className="property-section-icon owner-icon">
-              <UserRound size={20} />
-            </div>
-
-            <div>
-              <h3>Property Owner</h3>
-              <p>Your property owner information</p>
-            </div>
-          </div>
+          <SectionHeading
+            icon={<UserRound size={19} />}
+            title="Property Owner"
+            subtitle="Your property contact information"
+            iconClass="owner-icon"
+          />
 
           <div className="property-owner-row">
             <div className="property-owner-avatar">
-              <UserRound size={25} />
+              <UserRound size={23} />
             </div>
-
-            <div>
+            <div className="property-owner-info">
               <span>Owner Name</span>
-              <strong>
-                {hasOwnerName ? property.ownerName : "Not available"}
-              </strong>
+              <strong>{property.ownerName || "Not specified"}</strong>
             </div>
           </div>
         </section>
+
+        {/* Description */}
+        <section className="property-section-card">
+          <SectionHeading
+            icon={<FileText size={19} />}
+            title="Property Description"
+            subtitle="Additional information from the owner"
+            iconClass="description-icon"
+          />
+
+          <p className="property-description">
+            {property.description ||
+              "The owner has not provided a property description."}
+          </p>
+
+          <div className="property-description-footer">
+            <CheckCircle2 size={16} />
+            <span>Property information provided by your owner</span>
+          </div>
+        </section>
+      </div>
+
+      {/* Tenant shortcuts */}
+      <section className="property-quick-links">
+        <SectionHeading
+          icon={<CheckCircle2 size={19} />}
+          title="Tenant Services"
+          subtitle="Quick access to your RentFlow services"
+        />
+
+        <div className="property-quick-links-grid">
+          <QuickLink
+            to="/tenant/lease"
+            icon={<FileText size={20} />}
+            title="My Lease"
+            description="View your lease details"
+          />
+          <QuickLink
+            to="/tenant/payments"
+            icon={<Building2 size={20} />}
+            title="Payments"
+            description="View your rent and payment history"
+          />
+          <QuickLink
+            to="/tenant/maintenance"
+            icon={<Home size={20} />}
+            title="Maintenance"
+            description="Manage maintenance requests"
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function PageHeader({ onRefresh, refreshing }) {
+  return (
+    <div className="my-property-header">
+      <div>
+        <div className="property-breadcrumb">
+          <Link to="/tenant/dashboard">Dashboard</Link>
+          <ChevronRight size={14} />
+          <span>My Property</span>
+        </div>
+        <h1>My Property</h1>
+        <p>View information about your rented property and owner.</p>
+      </div>
+
+      <button
+        type="button"
+        className="property-refresh-button"
+        onClick={onRefresh}
+        disabled={!onRefresh || refreshing}
+      >
+        <RefreshCw size={16} className={refreshing ? "spin" : ""} />
+        {refreshing ? "Refreshing..." : "Refresh"}
+      </button>
+    </div>
+  );
+}
+
+function SectionHeading({ icon, title, subtitle, iconClass = "" }) {
+  return (
+    <div className="property-section-heading">
+      <div className={`property-section-icon ${iconClass}`}>
+        {icon}
+      </div>
+      <div>
+        <h3>{title}</h3>
+        <p>{subtitle}</p>
       </div>
     </div>
+  );
+}
+
+function DetailItem({ label, value }) {
+  const displayValue =
+    value === null || value === undefined || value === ""
+      ? "Not specified"
+      : value;
+
+  return (
+    <div className="property-detail-item">
+      <span>{label}</span>
+      <strong title={String(displayValue)}>{displayValue}</strong>
+    </div>
+  );
+}
+
+function QuickLink({ to, icon, title, description }) {
+  return (
+    <Link to={to} className="property-quick-link">
+      <span className="property-quick-link-icon">{icon}</span>
+      <span className="property-quick-link-text">
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+      <ChevronRight size={18} className="property-quick-link-arrow" />
+    </Link>
   );
 }
 

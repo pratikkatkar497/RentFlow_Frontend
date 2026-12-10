@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ArrowLeft,
     Building2,
@@ -16,9 +16,11 @@ import {
     ShieldCheck,
     Users,
     UserRound,
+    X,
     XCircle,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
+
 import OrganizationPurchaseHistory from "./OrganizationPurchaseHistory";
 import {
     getOrganizationById,
@@ -29,13 +31,26 @@ import {
 
 import "./OrganizationDetails.css";
 
+const VALID_STATUSES = ["ACTIVE", "SUSPENDED", "CLOSED"];
+
+const unwrapResponse = (response) => {
+    if (!response || response.success === false) {
+        throw new Error(response?.message || "The server returned an unsuccessful response.");
+    }
+
+    let data = response.data ?? response;
+
+    if (data && !Array.isArray(data) && data.data !== undefined) {
+        data = data.data;
+    }
+
+    return data;
+};
+
 const getOrganizationStatus = (organization) => {
     const status = String(organization?.status || "").toUpperCase();
 
-    if (["ACTIVE", "SUSPENDED", "CLOSED"].includes(status)) {
-        return status;
-    }
-
+    if (VALID_STATUSES.includes(status)) return status;
     if (organization?.active === true) return "ACTIVE";
     if (organization?.active === false) return "SUSPENDED";
 
@@ -55,24 +70,157 @@ const normalizeOrganization = (organization) => {
 const getErrorMessage = (error, fallback) => {
     const status = error?.response?.status;
 
-    if (status === 401) {
-        return "Your session has expired. Please log in again.";
-    }
-
-    if (status === 403) {
-        return "You do not have permission to perform this action.";
-    }
-
-    if (status === 404) {
-        return "Organization not found.";
-    }
+    if (status === 401) return "Your session has expired. Please log in again.";
+    if (status === 403) return "You do not have permission to perform this action.";
+    if (status === 404) return "Organization not found.";
 
     return (
         error?.response?.data?.message ||
+        error?.response?.data?.error ||
         error?.message ||
         fallback
     );
 };
+
+const formatDate = (value) => {
+    if (!value) return "—";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
+const formatDateOnly = (value) => {
+    if (!value) return "—";
+
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(value))
+        ? new Date(`${value}T00:00:00`)
+        : new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    });
+};
+
+const formatCurrency = (amount) => {
+    if (amount === null || amount === undefined || amount === "") return "—";
+
+    const value = Number(amount);
+    if (!Number.isFinite(value)) return "—";
+
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2,
+    }).format(value);
+};
+
+const formatNumber = (value) => {
+    const number = Number(value ?? 0);
+    return Number.isFinite(number) ? number.toLocaleString("en-IN") : "0";
+};
+
+const getLimitLabel = (limit) => {
+    if (limit === null || limit === undefined || limit === "") {
+        return "Not configured";
+    }
+
+    if (Number(limit) < 0) return "Unlimited";
+
+    return formatNumber(limit);
+};
+
+const getUsagePercent = (used, limit) => {
+    if (
+        limit === null ||
+        limit === undefined ||
+        limit === "" ||
+        Number(limit) <= 0
+    ) {
+        return null;
+    }
+
+    const percentage = (Number(used || 0) / Number(limit)) * 100;
+
+    if (!Number.isFinite(percentage)) return 0;
+
+    return Math.min(100, Math.max(0, Math.round(percentage)));
+};
+
+const getStatusLabel = (status) => {
+    switch (status) {
+        case "ACTIVE":
+            return "Active";
+        case "SUSPENDED":
+            return "Suspended";
+        case "CLOSED":
+            return "Closed";
+        default:
+            return "Unknown";
+    }
+};
+
+const getUsageItems = (overview) => [
+    {
+        label: "Total Users",
+        value: overview?.totalUsers,
+        icon: Users,
+    },
+    {
+        label: "Active Users",
+        value: overview?.activeUsers,
+        icon: UserRound,
+    },
+    {
+        label: "Managed Properties",
+        value: overview?.totalProperties,
+        icon: Home,
+    },
+    {
+        label: "Managed Units",
+        value: overview?.managedUnits,
+        icon: DoorOpen,
+    },
+    {
+        label: "Tenants",
+        value: overview?.totalTenants,
+        icon: UserRound,
+    },
+];
+
+const getPlanUsageItems = (overview) => [
+    {
+        label: "Properties",
+        used: overview?.totalProperties,
+        limit: overview?.maxProperties,
+    },
+    {
+        label: "Units",
+        used: overview?.managedUnits,
+        limit: overview?.maxUnits,
+    },
+    {
+        label: "Tenants",
+        used: overview?.totalTenants,
+        limit: overview?.maxTenants,
+    },
+    {
+        label: "Users",
+        used: overview?.totalUsers,
+        limit: overview?.maxUsers,
+    },
+];
 
 const OrganizationDetails = () => {
     const { id } = useParams();
@@ -89,209 +237,124 @@ const OrganizationDetails = () => {
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [updatingStatus, setUpdatingStatus] = useState(false);
 
-    const fetchOrganization = useCallback(
-        async (isRefresh = false) => {
-            if (!id) {
-                setError("Organization ID is missing.");
-                setLoading(false);
-                setRefreshing(false);
-                return;
+    const mountedRef = useRef(false);
+    const requestIdRef = useRef(0);
+    const statusActionRef = useRef(false);
+
+    const fetchOrganization = useCallback(async (isRefresh = false) => {
+        const requestId = ++requestIdRef.current;
+
+        if (!id) {
+            setError("Organization ID is missing.");
+            setLoading(false);
+            setRefreshing(false);
+            return;
+        }
+
+        if (isRefresh) {
+            setRefreshing(true);
+        } else {
+            setLoading(true);
+        }
+
+        setError("");
+
+        const isCurrentRequest = () =>
+            mountedRef.current && requestId === requestIdRef.current;
+
+        try {
+            const [organizationResult, overviewResult] =
+                await Promise.allSettled([
+                    getOrganizationById(id),
+                    getOrganizationOverview(id),
+                ]);
+
+            if (!isCurrentRequest()) return;
+
+            if (organizationResult.status === "rejected") {
+                throw organizationResult.reason;
             }
 
-            if (isRefresh) {
-                setRefreshing(true);
-            } else {
-                setLoading(true);
+            const organizationData = unwrapResponse(organizationResult.value);
+
+            if (!organizationData || typeof organizationData !== "object") {
+                throw new Error("Organization details were not returned by the server.");
             }
 
-            setError("");
+            setOrganization(normalizeOrganization(organizationData));
 
-            try {
-                const [organizationResult, overviewResult] =
-                    await Promise.allSettled([
-                        getOrganizationById(id),
-                        getOrganizationOverview(id),
-                    ]);
+            if (overviewResult.status === "fulfilled") {
+                try {
+                    const overviewData = unwrapResponse(overviewResult.value);
 
-                if (organizationResult.status === "rejected") {
-                    throw organizationResult.reason;
-                }
+                    if (!overviewData || typeof overviewData !== "object") {
+                        throw new Error("Organization overview data is unavailable.");
+                    }
 
-                const response = organizationResult.value;
-
-                const overviewResponse =
-                    overviewResult.status === "fulfilled"
-                        ? overviewResult.value
-                        : null;
-
-                if (
-                    !response ||
-                    response.success === false ||
-                    !response.data
-                ) {
-                    throw new Error(
-                        response?.message ||
-                            "Failed to fetch organization."
-                    );
-                }
-
-                setOrganization(
-                    normalizeOrganization(response.data)
-                );
-
-                if (
-                    overviewResult.status === "rejected" ||
-                    !overviewResponse ||
-                    overviewResponse.success === false ||
-                    !overviewResponse.data
-                ) {
+                    setOverview(overviewData);
+                    setOverviewError("");
+                } catch (overviewParseError) {
                     setOverview(null);
-
                     setOverviewError(
-                        overviewResponse?.message ||
-                            overviewResult.reason?.response?.data?.message ||
+                        overviewParseError.message ||
                             "Organization overview could not be loaded."
                     );
-                } else {
-                    setOverview(overviewResponse.data);
-                    setOverviewError("");
                 }
-            } catch (err) {
-                console.error(
-                    "Error fetching organization:",
-                    err
-                );
-
-                setError(
+            } else {
+                setOverview(null);
+                setOverviewError(
                     getErrorMessage(
-                        err,
-                        "Unable to load organization details."
+                        overviewResult.reason,
+                        "Organization overview could not be loaded."
                     )
                 );
-            } finally {
+            }
+        } catch (fetchError) {
+            if (!isCurrentRequest()) return;
+
+            console.error("Error fetching organization:", fetchError);
+            setError(
+                getErrorMessage(
+                    fetchError,
+                    "Unable to load organization details."
+                )
+            );
+        } finally {
+            if (isCurrentRequest()) {
                 setLoading(false);
                 setRefreshing(false);
             }
-        },
-        [id]
-    );
+        }
+    }, [id]);
 
     useEffect(() => {
+        mountedRef.current = true;
         fetchOrganization();
+
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+        };
     }, [fetchOrganization]);
 
-    const status = getOrganizationStatus(organization);
+    const status = useMemo(
+        () => getOrganizationStatus(organization),
+        [organization]
+    );
 
-    const formatDate = (date) => {
-        if (!date) return "—";
-
-        const parsedDate = new Date(date);
-
-        if (Number.isNaN(parsedDate.getTime())) {
-            return "—";
-        }
-
-        return parsedDate.toLocaleString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
-    };
-
-    const formatDateOnly = (date) => {
-        if (!date) return "—";
-
-        const parsedDate = new Date(`${date}T00:00:00`);
-
-        if (Number.isNaN(parsedDate.getTime())) {
-            return "—";
-        }
-
-        return parsedDate.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-        });
-    };
-
-    const formatCurrency = (amount) => {
-        if (
-            amount === null ||
-            amount === undefined ||
-            amount === ""
-        ) {
-            return "—";
-        }
-
-        const value = Number(amount);
-
-        if (!Number.isFinite(value)) return "—";
-
-        return new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: "INR",
-            maximumFractionDigits: 2,
-        }).format(value);
-    };
-
-    const getLimitLabel = (limit) => {
-        if (limit === null || limit === undefined) {
-            return "Not configured";
-        }
-
-        if (Number(limit) < 0) {
-            return "Unlimited";
-        }
-
-        return Number(limit).toLocaleString("en-IN");
-    };
-
-    const getUsagePercent = (used, limit) => {
-        if (
-            limit === null ||
-            limit === undefined ||
-            Number(limit) <= 0
-        ) {
-            return null;
-        }
-
-        return Math.min(
-            100,
-            Math.round(
-                (Number(used || 0) / Number(limit)) * 100
-            )
-        );
-    };
-
-    const getStatusLabel = (currentStatus) => {
-        switch (currentStatus) {
-            case "ACTIVE":
-                return "Active";
-            case "SUSPENDED":
-                return "Suspended";
-            case "CLOSED":
-                return "Closed";
-            default:
-                return "Unknown";
-        }
-    };
+    const isActive = status === "ACTIVE";
+    const canChangeStatus = status === "ACTIVE" || status === "SUSPENDED";
 
     const openStatusModal = () => {
         if (!organization || updatingStatus) return;
 
         if (status === "CLOSED") {
-            setError(
-                "Closed organizations cannot be activated or suspended."
-            );
+            setError("Closed organizations cannot be activated or suspended.");
             return;
         }
 
-        if (status === "UNKNOWN") {
-            setError(
-                "The organization status is unavailable. Refresh and try again."
-            );
+        if (!canChangeStatus) {
+            setError("Organization status is unavailable. Refresh and try again.");
             return;
         }
 
@@ -300,149 +363,133 @@ const OrganizationDetails = () => {
     };
 
     const closeStatusModal = () => {
-        if (updatingStatus) return;
-        setShowStatusModal(false);
+        if (!updatingStatus) setShowStatusModal(false);
     };
 
     const handleStatusChange = async () => {
-        if (!organization || updatingStatus) return;
+        if (!organization || statusActionRef.current || updatingStatus) return;
 
-        const currentStatus =
-            getOrganizationStatus(organization);
+        const currentStatus = getOrganizationStatus(organization);
 
-        if (
-            currentStatus !== "ACTIVE" &&
-            currentStatus !== "SUSPENDED"
-        ) {
-            setError(
-                "This organization's status cannot be changed."
-            );
+        if (!["ACTIVE", "SUSPENDED"].includes(currentStatus)) {
+            setError("This organization's status cannot be changed.");
             setShowStatusModal(false);
             return;
         }
 
-        const isActivating =
-            currentStatus === "SUSPENDED";
-
+        const isActivating = currentStatus === "SUSPENDED";
+        statusActionRef.current = true;
         setUpdatingStatus(true);
         setError("");
 
         try {
             const response = isActivating
-                ? await activateOrganization(organization.id)
-                : await deactivateOrganization(organization.id);
+                ? await activateOrganization(organization.id ?? id)
+                : await deactivateOrganization(organization.id ?? id);
 
-            if (
-                !response ||
-                response.success === false
-            ) {
-                throw new Error(
-                    response?.message ||
-                        "Failed to update organization status."
-                );
-            }
-
+            const responseData = unwrapResponse(response);
             const returnedStatus = String(
-                response?.data?.status || ""
+                responseData?.status || ""
             ).toUpperCase();
 
-            const nextStatus = [
-                "ACTIVE",
-                "SUSPENDED",
-                "CLOSED",
-            ].includes(returnedStatus)
+            const nextStatus = VALID_STATUSES.includes(returnedStatus)
                 ? returnedStatus
                 : isActivating
                   ? "ACTIVE"
                   : "SUSPENDED";
 
-            setOrganization((current) => {
-                if (!current) return current;
+            if (!mountedRef.current) return;
 
-                return normalizeOrganization({
-                    ...current,
-                    ...(response?.data &&
-                    typeof response.data === "object"
-                        ? response.data
-                        : {}),
-                    status: nextStatus,
-                    active: nextStatus === "ACTIVE",
-                });
-            });
+            setOrganization((current) =>
+                current
+                    ? normalizeOrganization({
+                          ...current,
+                          ...(responseData && typeof responseData === "object"
+                              ? responseData
+                              : {}),
+                          status: nextStatus,
+                          active: nextStatus === "ACTIVE",
+                      })
+                    : current
+            );
 
             setShowStatusModal(false);
 
-            // Refresh overview after status change.
+            // Reload the organization and overview after the status change.
             await fetchOrganization(true);
-        } catch (err) {
-            console.error(
-                "Error updating organization status:",
-                err
-            );
+        } catch (statusError) {
+            if (!mountedRef.current) return;
 
+            console.error("Error updating organization status:", statusError);
             setError(
                 getErrorMessage(
-                    err,
+                    statusError,
                     "Failed to update organization status."
                 )
             );
         } finally {
-            setUpdatingStatus(false);
+            statusActionRef.current = false;
+
+            if (mountedRef.current) {
+                setUpdatingStatus(false);
+            }
         }
     };
 
+    const usageItems = useMemo(
+        () => getUsageItems(overview),
+        [overview]
+    );
+
+    const planUsageItems = useMemo(
+        () => getPlanUsageItems(overview),
+        [overview]
+    );
+
     if (loading) {
         return (
-            <div className="organization-details-page">
+            <main className="organization-details-page">
                 <div className="organization-details-header">
-                    <div>
+                    <div className="details-header-left">
                         <div className="details-skeleton details-skeleton-small" />
                         <div className="details-skeleton details-skeleton-title" />
                     </div>
                 </div>
 
                 <div className="organization-details-grid">
-                    <div className="details-card">
+                    <section className="details-card">
                         <div className="details-skeleton details-skeleton-large" />
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
-                        <div className="details-skeleton details-skeleton-line" />
-                    </div>
-
-                    <div className="details-card">
+                    </section>
+                    <section className="details-card">
                         <div className="details-skeleton details-skeleton-medium" />
                         <div className="details-skeleton details-skeleton-line" />
                         <div className="details-skeleton details-skeleton-line" />
-                        <div className="details-skeleton details-skeleton-line" />
-                    </div>
+                    </section>
                 </div>
-            </div>
+            </main>
         );
     }
 
     if (!organization) {
         return (
-            <div className="organization-details-page">
-                <div className="organization-details-header">
-                    <button
-                        type="button"
-                        className="details-back-button"
-                        onClick={() =>
-                            navigate("/admin/organizations")
-                        }
-                    >
-                        <ArrowLeft size={18} />
-                        Back to Organizations
-                    </button>
-                </div>
+            <main className="organization-details-page">
+                <button
+                    type="button"
+                    className="details-back-button"
+                    onClick={() => navigate("/admin/organizations")}
+                >
+                    <ArrowLeft size={18} />
+                    Back to Organizations
+                </button>
 
-                <div className="details-error-card">
-                    <XCircle size={48} />
+                <section className="details-error-card" role="alert">
+                    <div className="details-error-icon">
+                        <XCircle size={30} />
+                    </div>
                     <h2>Unable to Load Organization</h2>
-                    <p>
-                        {error ||
-                            "Organization details could not be loaded."}
-                    </p>
+                    <p>{error || "Organization details could not be loaded."}</p>
 
                     <div className="details-error-actions">
                         <button
@@ -450,57 +497,43 @@ const OrganizationDetails = () => {
                             className="details-secondary-button"
                             onClick={() => fetchOrganization()}
                         >
-                            <RefreshCw size={17} />
+                            <RefreshCw size={16} />
                             Retry
                         </button>
-
                         <button
                             type="button"
                             className="details-primary-button"
-                            onClick={() =>
-                                navigate("/admin/organizations")
-                            }
+                            onClick={() => navigate("/admin/organizations")}
                         >
                             Back to Organizations
                         </button>
                     </div>
-                </div>
-            </div>
+                </section>
+            </main>
         );
     }
 
-    const canChangeStatus =
-        status === "ACTIVE" || status === "SUSPENDED";
-
-    const isActive = status === "ACTIVE";
-
     return (
-        <div className="organization-details-page">
-            {/* Header */}
-            <div className="organization-details-header">
+        <main className="organization-details-page">
+            <header className="organization-details-header">
                 <div className="details-header-left">
                     <button
                         type="button"
                         className="details-back-button"
-                        onClick={() =>
-                            navigate("/admin/organizations")
-                        }
+                        onClick={() => navigate("/admin/organizations")}
                     >
-                        <ArrowLeft size={18} />
+                        <ArrowLeft size={17} />
                         Back to Organizations
                     </button>
 
                     <div className="details-title-row">
                         <div className="details-title-icon">
-                            <Building2 size={26} />
+                            <Building2 size={25} />
                         </div>
-
-                        <div>
-                            <h1>
-                                {organization.name ||
-                                    "Unnamed Organization"}
-                            </h1>
-                            <p>Organization Details</p>
+                        <div className="details-title-copy">
+                            <span className="details-eyebrow">SUPER ADMIN / ORGANIZATIONS</span>
+                            <h1>{organization.name || "Unnamed Organization"}</h1>
+                            <p>Organization overview, usage and subscription details</p>
                         </div>
                     </div>
                 </div>
@@ -513,234 +546,151 @@ const OrganizationDetails = () => {
                         disabled={refreshing || updatingStatus}
                     >
                         <RefreshCw
-                            size={17}
-                            className={
-                                refreshing ? "details-spin" : ""
-                            }
+                            size={16}
+                            className={refreshing ? "details-spin" : ""}
                         />
-                        Refresh
+                        {refreshing ? "Refreshing..." : "Refresh"}
                     </button>
 
                     <button
                         type="button"
                         className="details-primary-button"
-                        onClick={() =>
-                            navigate(
-                                `/admin/organizations/${id}/edit`
-                            )
-                        }
+                        onClick={() => navigate(`/admin/organizations/${id}/edit`)}
                     >
-                        <Edit size={17} />
+                        <Edit size={16} />
                         Edit Organization
                     </button>
                 </div>
-            </div>
+            </header>
 
-            {/* Inline error */}
             {error && (
-                <div
-                    className="details-inline-error"
-                    role="alert"
-                >
+                <div className="details-inline-error" role="alert">
                     <XCircle size={18} />
                     <span>{error}</span>
-
                     <button
                         type="button"
                         onClick={() => setError("")}
                         aria-label="Dismiss error"
                     >
-                        ×
+                        <X size={17} />
                     </button>
                 </div>
             )}
 
-            {/* Main content */}
             <div className="organization-details-grid">
-                {/* Organization overview */}
-                <div className="details-card details-overview-card">
+                <section className="details-card details-overview-card">
                     <div className="details-card-header">
                         <div>
-                            <span className="details-section-label">
-                                ORGANIZATION
-                            </span>
+                            <span className="details-section-label">ORGANIZATION</span>
                             <h2>Overview</h2>
                         </div>
 
-                        <div
-                            className={`details-status ${status.toLowerCase()}`}
-                        >
+                        <span className={`details-status ${status.toLowerCase()}`}>
                             {status === "ACTIVE" ? (
-                                <CheckCircle2 size={16} />
+                                <CheckCircle2 size={15} />
                             ) : (
-                                <XCircle size={16} />
+                                <XCircle size={15} />
                             )}
-
                             {getStatusLabel(status)}
-                        </div>
+                        </span>
                     </div>
 
                     <div className="details-identity">
                         <div className="details-large-icon">
-                            <Building2 size={34} />
+                            <Building2 size={30} />
                         </div>
-
-                        <div>
-                            <h3>
-                                {organization.name ||
-                                    "Unnamed Organization"}
-                            </h3>
-                            <p>
-                                {organization.slug || "No slug"}
-                            </p>
+                        <div className="details-identity-copy">
+                            <h3>{organization.name || "Unnamed Organization"}</h3>
+                            <p>{organization.slug || "No slug configured"}</p>
                         </div>
                     </div>
 
                     <div className="details-description">
                         <span>Description</span>
-                        <p>
-                            {organization.description ||
-                                "No description provided."}
-                        </p>
+                        <p>{organization.description || "No description provided."}</p>
                     </div>
-                </div>
+                </section>
 
-                {/* Organization information */}
-                <div className="details-card">
+                <section className="details-card">
                     <div className="details-card-header">
                         <div>
-                            <span className="details-section-label">
-                                INFORMATION
-                            </span>
+                            <span className="details-section-label">INFORMATION</span>
                             <h2>Organization Information</h2>
                         </div>
-
-                        <ShieldCheck size={22} />
+                        <ShieldCheck size={21} />
                     </div>
 
                     <div className="details-info-list">
                         <div className="details-info-item">
                             <span>Organization ID</span>
-                            <strong>
-                                #{organization.id ?? id}
-                            </strong>
+                            <strong>#{organization.id ?? id}</strong>
                         </div>
-
                         <div className="details-info-item">
                             <span>Organization Name</span>
-                            <strong>
-                                {organization.name || "—"}
-                            </strong>
+                            <strong>{organization.name || "—"}</strong>
                         </div>
-
                         <div className="details-info-item">
                             <span>Slug</span>
-                            <strong>
-                                {organization.slug || "—"}
-                            </strong>
+                            <strong>{organization.slug || "—"}</strong>
                         </div>
-
                         <div className="details-info-item">
                             <span>Status</span>
-                            <strong>
-                                {getStatusLabel(status)}
-                            </strong>
+                            <strong>{getStatusLabel(status)}</strong>
                         </div>
-
                         <div className="details-info-item">
                             <span>Owner</span>
-                            <strong>
-                                {organization.ownerName || "—"}
-                            </strong>
+                            <strong>{organization.ownerName || "—"}</strong>
                         </div>
-
                         <div className="details-info-item">
                             <span>Owner Email</span>
-                            <strong>
+                            <strong className="details-break-value">
                                 {organization.ownerEmail || "—"}
                             </strong>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {/* Organization usage */}
-                <div className="details-card details-full-card">
+                <section className="details-card details-full-card">
                     <div className="details-card-header">
                         <div>
-                            <span className="details-section-label">
-                                USAGE
-                            </span>
+                            <span className="details-section-label">USAGE</span>
                             <h2>Organization Usage</h2>
+                            <p className="details-card-subtitle">
+                                Current resource usage across this organization.
+                            </p>
                         </div>
-
                         <Gauge size={22} />
                     </div>
 
                     {overviewError ? (
-                        <div
-                            className="organization-overview-error"
-                            role="status"
-                        >
-                            <span>{overviewError}</span>
-
+                        <div className="organization-overview-error" role="status">
+                            <div>
+                                <strong>Usage overview unavailable</strong>
+                                <span>{overviewError}</span>
+                            </div>
                             <button
                                 type="button"
                                 className="details-secondary-button"
-                                onClick={() =>
-                                    fetchOrganization(true)
-                                }
+                                onClick={() => fetchOrganization(true)}
                                 disabled={refreshing}
                             >
-                                Retry Overview
+                                <RefreshCw size={15} />
+                                Retry
                             </button>
                         </div>
                     ) : overview ? (
                         <div className="organization-usage-grid">
-                            {[
-                                {
-                                    label: "Total Users",
-                                    value: overview.totalUsers,
-                                    icon: Users,
-                                },
-                                {
-                                    label: "Active Users",
-                                    value: overview.activeUsers,
-                                    icon: UserRound,
-                                },
-                                {
-                                    label: "Managed Properties",
-                                    value: overview.totalProperties,
-                                    icon: Home,
-                                },
-                                {
-                                    label: "Managed Units",
-                                    value: overview.managedUnits,
-                                    icon: DoorOpen,
-                                },
-                                {
-                                    label: "Tenants",
-                                    value: overview.totalTenants,
-                                    icon: UserRound,
-                                },
-                            ].map((item) => {
+                            {usageItems.map((item) => {
                                 const Icon = item.icon;
 
                                 return (
-                                    <div
-                                        className="organization-usage-stat"
-                                        key={item.label}
-                                    >
+                                    <div className="organization-usage-stat" key={item.label}>
                                         <div className="organization-usage-icon">
                                             <Icon size={19} />
                                         </div>
-
-                                        <div>
+                                        <div className="organization-usage-copy">
                                             <span>{item.label}</span>
-                                            <strong>
-                                                {Number(
-                                                    item.value ?? 0
-                                                ).toLocaleString("en-IN")}
-                                            </strong>
+                                            <strong>{formatNumber(item.value)}</strong>
                                         </div>
                                     </div>
                                 );
@@ -748,72 +698,39 @@ const OrganizationDetails = () => {
                         </div>
                     ) : (
                         <p className="organization-overview-muted">
-                            Loading organization usage...
+                            Organization usage is not available.
                         </p>
                     )}
-                </div>
+                </section>
 
-                {/* Subscription and plan limits */}
-                <div className="details-card details-full-card">
+                <section className="details-card details-full-card">
                     <div className="details-card-header">
                         <div>
-                            <span className="details-section-label">
-                                BILLING
-                            </span>
-                            <h2>
-                                Subscription &amp; Plan Limits
-                            </h2>
+                            <span className="details-section-label">BILLING</span>
+                            <h2>Subscription &amp; Plan Limits</h2>
+                            <p className="details-card-subtitle">
+                                Subscription status, billing dates and resource limits.
+                            </p>
                         </div>
-
                         <CreditCard size={22} />
                     </div>
 
                     {overviewError ? (
                         <p className="organization-overview-muted">
-                            Subscription information is unavailable
-                            because the organization overview could not
-                            be loaded.
+                            Subscription information is unavailable because the
+                            organization overview could not be loaded.
                         </p>
                     ) : overview?.subscriptionAssigned ? (
                         <>
                             <div className="subscription-summary-grid">
                                 {[
-                                    [
-                                        "Plan",
-                                        overview.planName || "—",
-                                    ],
-                                    [
-                                        "Subscription Status",
-                                        overview.subscriptionStatus || "—",
-                                    ],
-                                    [
-                                        "Price",
-                                        formatCurrency(
-                                            overview.subscriptionPrice
-                                        ),
-                                    ],
-                                    [
-                                        "Billing Cycle",
-                                        overview.billingCycle || "—",
-                                    ],
-                                    [
-                                        "Start Date",
-                                        formatDateOnly(
-                                            overview.subscriptionStartDate
-                                        ),
-                                    ],
-                                    [
-                                        "End Date",
-                                        formatDateOnly(
-                                            overview.subscriptionEndDate
-                                        ),
-                                    ],
-                                    [
-                                        "Next Renewal",
-                                        formatDateOnly(
-                                            overview.renewalDate
-                                        ),
-                                    ],
+                                    ["Plan", overview.planName || "—"],
+                                    ["Subscription Status", overview.subscriptionStatus || "—"],
+                                    ["Price", formatCurrency(overview.subscriptionPrice)],
+                                    ["Billing Cycle", overview.billingCycle || "—"],
+                                    ["Start Date", formatDateOnly(overview.subscriptionStartDate)],
+                                    ["End Date", formatDateOnly(overview.subscriptionEndDate)],
+                                    ["Next Renewal", formatDateOnly(overview.renewalDate)],
                                     [
                                         "Auto Renewal",
                                         overview.autoRenew == null
@@ -823,86 +740,52 @@ const OrganizationDetails = () => {
                                               : "Disabled",
                                     ],
                                 ].map(([label, value]) => (
-                                    <div
-                                        className="subscription-summary-item"
-                                        key={label}
-                                    >
+                                    <div className="subscription-summary-item" key={label}>
                                         <span>{label}</span>
                                         <strong>{value}</strong>
                                     </div>
                                 ))}
                             </div>
 
-                            <h3 className="plan-usage-heading">
-                                Plan Usage
-                            </h3>
+                            <h3 className="plan-usage-heading">Plan Usage</h3>
 
                             <div className="plan-limits-grid">
-                                {[
-                                    {
-                                        label: "Properties",
-                                        used: overview.totalProperties,
-                                        limit: overview.maxProperties,
-                                    },
-                                    {
-                                        label: "Units",
-                                        used: overview.managedUnits,
-                                        limit: overview.maxUnits,
-                                    },
-                                    {
-                                        label: "Tenants",
-                                        used: overview.totalTenants,
-                                        limit: overview.maxTenants,
-                                    },
-                                    {
-                                        label: "Users",
-                                        used: overview.totalUsers,
-                                        limit: overview.maxUsers,
-                                    },
-                                ].map((item) => {
-                                    const percent =
-                                        getUsagePercent(
-                                            item.used,
-                                            item.limit
-                                        );
+                                {planUsageItems.map((item) => {
+                                    const percent = getUsagePercent(
+                                        item.used,
+                                        item.limit
+                                    );
 
                                     return (
-                                        <div
-                                            className="plan-limit-item"
-                                            key={item.label}
-                                        >
+                                        <div className="plan-limit-item" key={item.label}>
                                             <div className="plan-limit-label">
-                                                <span>
-                                                    {item.label}
-                                                </span>
-
+                                                <span>{item.label}</span>
                                                 <strong>
-                                                    {Number(
-                                                        item.used || 0
-                                                    )}{" "}
-                                                    /{" "}
-                                                    {getLimitLabel(
-                                                        item.limit
-                                                    )}
+                                                    {formatNumber(item.used)} / {getLimitLabel(item.limit)}
                                                 </strong>
                                             </div>
 
                                             {percent !== null ? (
-                                                <div className="plan-limit-track">
+                                                <div
+                                                    className="plan-limit-track"
+                                                    role="progressbar"
+                                                    aria-label={`${item.label} usage`}
+                                                    aria-valuemin={0}
+                                                    aria-valuemax={100}
+                                                    aria-valuenow={percent}
+                                                >
                                                     <div
                                                         className={`plan-limit-fill ${
-                                                            percent >= 90
-                                                                ? "near-limit"
-                                                                : ""
+                                                            percent >= 90 ? "near-limit" : ""
                                                         }`}
-                                                        style={{
-                                                            width: `${percent}%`,
-                                                        }}
+                                                        style={{ width: `${percent}%` }}
                                                     />
                                                 </div>
                                             ) : (
                                                 <div className="plan-limit-unavailable">
-                                                    Usage limit not configured
+                                                    {Number(item.limit) < 0
+                                                        ? "Unlimited usage"
+                                                        : "Usage limit not configured"}
                                                 </div>
                                             )}
                                         </div>
@@ -912,29 +795,26 @@ const OrganizationDetails = () => {
                         </>
                     ) : overview ? (
                         <div className="organization-overview-muted">
-                            No subscription is currently assigned to
-                            this organization.
+                            No subscription is currently assigned to this organization.
                         </div>
                     ) : (
-                        <div className="organization-overview-muted">
-                            Loading subscription information...
-                        </div>
+                        <p className="organization-overview-muted">
+                            Subscription information is not available.
+                        </p>
                     )}
-                </div>
-<OrganizationPurchaseHistory
-    organizationId={id}
-    organizationName={organization.name}
-/>
-                {/* Timeline */}
-                <div className="details-card details-full-card">
+                </section>
+
+                <OrganizationPurchaseHistory
+                    organizationId={id}
+                    organizationName={organization.name}
+                />
+
+                <section className="details-card details-full-card">
                     <div className="details-card-header">
                         <div>
-                            <span className="details-section-label">
-                                ACTIVITY
-                            </span>
+                            <span className="details-section-label">ACTIVITY</span>
                             <h2>Organization Timeline</h2>
                         </div>
-
                         <Clock3 size={22} />
                     </div>
 
@@ -943,14 +823,9 @@ const OrganizationDetails = () => {
                             <div className="timeline-icon">
                                 <CalendarDays size={18} />
                             </div>
-
                             <div>
                                 <span>Created At</span>
-                                <strong>
-                                    {formatDate(
-                                        organization.createdAt
-                                    )}
-                                </strong>
+                                <strong>{formatDate(organization.createdAt)}</strong>
                             </div>
                         </div>
 
@@ -958,32 +833,21 @@ const OrganizationDetails = () => {
                             <div className="timeline-icon">
                                 <RefreshCw size={18} />
                             </div>
-
                             <div>
                                 <span>Last Updated</span>
-                                <strong>
-                                    {formatDate(
-                                        organization.updatedAt
-                                    )}
-                                </strong>
+                                <strong>{formatDate(organization.updatedAt)}</strong>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {/* Management actions */}
-                <div className="details-card details-actions-card">
-                    <div>
-                        <span className="details-section-label">
-                            MANAGEMENT
-                        </span>
-
+                <section className="details-card details-actions-card">
+                    <div className="details-actions-copy">
+                        <span className="details-section-label">MANAGEMENT</span>
                         <h2>Organization Actions</h2>
-
                         <p>
-                            Manage organization information or change
-                            its status. Closed organizations cannot
-                            be reactivated from this screen.
+                            Manage organization information or change its status.
+                            Closed organizations cannot be reactivated from this screen.
                         </p>
                     </div>
 
@@ -999,11 +863,10 @@ const OrganizationDetails = () => {
                             disabled={updatingStatus}
                         >
                             {isActive ? (
-                                <XCircle size={17} />
+                                <XCircle size={16} />
                             ) : (
-                                <CheckCircle2 size={17} />
+                                <CheckCircle2 size={16} />
                             )}
-
                             {isActive
                                 ? "Deactivate Organization"
                                 : "Activate Organization"}
@@ -1024,32 +887,29 @@ const OrganizationDetails = () => {
                                 : "Status Unavailable"}
                         </button>
                     )}
-                </div>
+                </section>
             </div>
 
-            {/* Activate/deactivate confirmation modal */}
             {showStatusModal && (
                 <div
                     className="organization-details-modal-overlay"
                     onMouseDown={(event) => {
-                        if (
-                            event.target === event.currentTarget
-                        ) {
+                        if (event.target === event.currentTarget) {
                             closeStatusModal();
                         }
                     }}
                 >
-                    <div
+                    <section
                         className="organization-details-modal"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="organization-status-modal-title"
                     >
-                        <div className="modal-icon">
+                        <div className={`details-modal-icon ${isActive ? "warning" : "success"}`}>
                             {isActive ? (
-                                <XCircle size={28} />
+                                <XCircle size={25} />
                             ) : (
-                                <CheckCircle2 size={28} />
+                                <CheckCircle2 size={25} />
                             )}
                         </div>
 
@@ -1061,53 +921,38 @@ const OrganizationDetails = () => {
 
                         <p>
                             Are you sure you want to{" "}
-                            {isActive
-                                ? "deactivate"
-                                : "activate"}{" "}
+                            {isActive ? "deactivate" : "activate"}{" "}
                             <strong>{organization.name}</strong>?
                         </p>
 
-                        {isActive && (
-                            <p className="modal-warning">
-                                This organization will become
-                                suspended. You can activate it again
-                                later.
-                            </p>
-                        )}
+                        <p className="details-modal-note">
+                            {isActive
+                                ? "This organization will become suspended. You can activate it again later."
+                                : "This organization will become active again."}
+                        </p>
 
-                        {!isActive && (
-                            <p className="modal-warning">
-                                This organization will become active
-                                again.
-                            </p>
-                        )}
-
-                        <div className="modal-actions">
+                        <div className="details-modal-actions">
                             <button
                                 type="button"
-                                className="cancel-button"
+                                className="details-secondary-button"
                                 onClick={closeStatusModal}
                                 disabled={updatingStatus}
                             >
                                 Cancel
                             </button>
-
                             <button
                                 type="button"
                                 className={
                                     isActive
-                                        ? "confirm-disable-button"
-                                        : "confirm-enable-button"
+                                        ? "details-modal-danger"
+                                        : "details-modal-confirm"
                                 }
                                 onClick={handleStatusChange}
                                 disabled={updatingStatus}
                             >
                                 {updatingStatus ? (
                                     <>
-                                        <Loader2
-                                            size={16}
-                                            className="details-spin"
-                                        />
+                                        <Loader2 size={16} className="details-spin" />
                                         Updating...
                                     </>
                                 ) : isActive ? (
@@ -1117,10 +962,10 @@ const OrganizationDetails = () => {
                                 )}
                             </button>
                         </div>
-                    </div>
+                    </section>
                 </div>
             )}
-        </div>
+        </main>
     );
 };
 

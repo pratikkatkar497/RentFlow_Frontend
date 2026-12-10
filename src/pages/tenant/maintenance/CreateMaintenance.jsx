@@ -1,4 +1,16 @@
-import React, { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    Building2,
+    CheckCircle2,
+    ClipboardList,
+    Info,
+    LoaderCircle,
+    Send,
+    Wrench,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { createMaintenance } from "../../../services/maintenanceService";
@@ -6,109 +18,204 @@ import { getMyLeases } from "../../../services/leaseService";
 
 import "./CreateMaintenance.css";
 
+const CATEGORIES = [
+    { value: "PLUMBING", label: "Plumbing" },
+    { value: "ELECTRICAL", label: "Electrical" },
+    { value: "CARPENTRY", label: "Carpentry" },
+    { value: "APPLIANCE", label: "Appliance" },
+    { value: "HVAC", label: "HVAC" },
+    { value: "CLEANING", label: "Cleaning" },
+    { value: "STRUCTURAL", label: "Structural" },
+    { value: "OTHER", label: "Other" },
+];
+
+const PRIORITIES = [
+    {
+        value: "LOW",
+        label: "Low",
+        description: "Minor issue with no immediate impact.",
+    },
+    {
+        value: "MEDIUM",
+        label: "Medium",
+        description: "Needs attention but is not urgent.",
+    },
+    {
+        value: "HIGH",
+        label: "High",
+        description: "Significant issue affecting daily use.",
+    },
+    {
+        value: "URGENT",
+        label: "Urgent",
+        description: "Requires immediate attention.",
+    },
+];
+
+const INITIAL_FORM = {
+    propertyId: "",
+    title: "",
+    description: "",
+    category: "",
+    priority: "MEDIUM",
+};
+
+const unwrapResponse = (response) => {
+    if (!response) return null;
+
+    if (response.success === false) {
+        throw new Error(response.message || "Unable to load your active leases.");
+    }
+
+    let data = response.data ?? response;
+
+    if (data?.success === false) {
+        throw new Error(data.message || "Unable to load your active leases.");
+    }
+
+    if (data?.data !== undefined) {
+        data = data.data;
+    }
+
+    return data;
+};
+
+const getActiveProperties = (response) => {
+    const data = unwrapResponse(response);
+
+    let leaseList = [];
+
+    if (Array.isArray(data)) {
+        leaseList = data;
+    } else if (Array.isArray(data?.content)) {
+        leaseList = data.content;
+    } else if (Array.isArray(data?.items)) {
+        leaseList = data.items;
+    }
+
+    const activeLeases = leaseList.filter(
+        (lease) =>
+            String(lease?.status || "").toUpperCase() === "ACTIVE" &&
+            lease?.propertyId !== null &&
+            lease?.propertyId !== undefined
+    );
+
+    // One property can have more than one active lease record.
+    // The form selects a property, so avoid duplicate property options.
+    const propertiesById = new Map();
+
+    activeLeases.forEach((lease) => {
+        const propertyId = String(lease.propertyId);
+
+        if (!propertiesById.has(propertyId)) {
+            propertiesById.set(propertyId, {
+                propertyId,
+                propertyName:
+                    lease.propertyName || `Property #${lease.propertyId}`,
+            });
+        }
+    });
+
+    return Array.from(propertiesById.values());
+};
+
 const CreateMaintenance = () => {
     const navigate = useNavigate();
 
-    const [leases, setLeases] = useState([]);
+    const [properties, setProperties] = useState([]);
     const [loadingLeases, setLoadingLeases] = useState(true);
+    const [leaseError, setLeaseError] = useState("");
+
     const [submitting, setSubmitting] = useState(false);
-
+    const [success, setSuccess] = useState(false);
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
 
-    const [formData, setFormData] = useState({
-        propertyId: "",
-        title: "",
-        description: "",
-        category: "",
-        priority: "MEDIUM",
-    });
-
+    const [formData, setFormData] = useState(INITIAL_FORM);
     const [errors, setErrors] = useState({});
 
-    const categories = [
-        "PLUMBING",
-        "ELECTRICAL",
-        "CARPENTRY",
-        "APPLIANCE",
-        "HVAC",
-        "CLEANING",
-        "STRUCTURAL",
-        "OTHER",
-    ];
+    const mountedRef = useRef(false);
+    const leaseRequestIdRef = useRef(0);
+    const submitLockRef = useRef(false);
+    const redirectTimerRef = useRef(null);
 
-    const priorities = [
-        "LOW",
-        "MEDIUM",
-        "HIGH",
-        "URGENT",
-    ];
+    const loadMyProperties = useCallback(async () => {
+        const requestId = ++leaseRequestIdRef.current;
 
-    useEffect(() => {
-        loadMyLeases();
+        setLoadingLeases(true);
+        setLeaseError("");
+
+        try {
+            const response = await getMyLeases();
+            const activeProperties = getActiveProperties(response);
+
+            if (!mountedRef.current || requestId !== leaseRequestIdRef.current) {
+                return;
+            }
+
+            setProperties(activeProperties);
+
+            setFormData((previous) => ({
+                ...previous,
+                propertyId:
+                    activeProperties.length === 1
+                        ? activeProperties[0].propertyId
+                        : activeProperties.some(
+                              (property) =>
+                                  property.propertyId === previous.propertyId
+                          )
+                          ? previous.propertyId
+                          : "",
+            }));
+        } catch (err) {
+            if (!mountedRef.current || requestId !== leaseRequestIdRef.current) {
+                return;
+            }
+
+            setLeaseError(
+                err?.response?.data?.message ||
+                    err?.message ||
+                    "Unable to load your active properties. Please try again."
+            );
+            setProperties([]);
+        } finally {
+            if (mountedRef.current && requestId === leaseRequestIdRef.current) {
+                setLoadingLeases(false);
+            }
+        }
     }, []);
 
-    const loadMyLeases = async () => {
-        try {
-            setLoadingLeases(true);
-            setError("");
+    useEffect(() => {
+        mountedRef.current = true;
+        loadMyProperties();
 
-            const response = await getMyLeases();
+        return () => {
+            mountedRef.current = false;
+            leaseRequestIdRef.current += 1;
 
-            const leaseData =
-                response?.data?.data ||
-                response?.data ||
-                response;
-
-            let leaseList = [];
-
-            if (Array.isArray(leaseData)) {
-                leaseList = leaseData;
-            } else if (Array.isArray(leaseData?.content)) {
-                leaseList = leaseData.content;
+            if (redirectTimerRef.current) {
+                clearTimeout(redirectTimerRef.current);
             }
+        };
+    }, [loadMyProperties]);
 
-            /*
-             * Only active leases should be displayed.
-             *
-             * The backend also validates that the tenant has
-             * an active lease for the selected property.
-             */
-          const activeLeases = leaseList.filter(
-    (lease) => lease.status === "ACTIVE"
-);
-
-            setLeases(activeLeases);
-
-            if (activeLeases.length === 1) {
-                setFormData((prev) => ({
-                    ...prev,
-                    propertyId:
-                        activeLeases[0].propertyId?.toString() || "",
-                }));
-            }
-        } catch (err) {
-            console.error("Failed to load tenant leases:", err);
-
-            setError(
-                err?.response?.data?.message ||
-                "Unable to load your active properties. Please try again."
-            );
-        } finally {
-            setLoadingLeases(false);
-        }
-    };
+    const selectedProperty = useMemo(
+        () =>
+            properties.find(
+                (property) => property.propertyId === formData.propertyId
+            ),
+        [properties, formData.propertyId]
+    );
 
     const handleChange = (event) => {
         const { name, value } = event.target;
 
-        setFormData((prev) => ({
-            ...prev,
+        setFormData((previous) => ({
+            ...previous,
             [name]: value,
         }));
 
-        setErrors((prev) => ({
-            ...prev,
+        setErrors((previous) => ({
+            ...previous,
             [name]: "",
         }));
 
@@ -116,61 +223,55 @@ const CreateMaintenance = () => {
     };
 
     const validate = () => {
-        const newErrors = {};
+        const nextErrors = {};
 
         if (!formData.propertyId) {
-            newErrors.propertyId = "Please select a property.";
+            nextErrors.propertyId = "Please select a property.";
         }
 
-        if (!formData.title.trim()) {
-            newErrors.title = "Title is required.";
-        } else if (formData.title.trim().length > 150) {
-            newErrors.title =
-                "Title must not exceed 150 characters.";
+        const title = formData.title.trim();
+
+        if (!title) {
+            nextErrors.title = "Please enter a title for the issue.";
+        } else if (title.length > 150) {
+            nextErrors.title = "Title must not exceed 150 characters.";
         }
 
-        if (!formData.description.trim()) {
-            newErrors.description =
-                "Description is required.";
-        } else if (
-            formData.description.trim().length > 1000
-        ) {
-            newErrors.description =
+        const description = formData.description.trim();
+
+        if (!description) {
+            nextErrors.description = "Please describe the maintenance issue.";
+        } else if (description.length > 1000) {
+            nextErrors.description =
                 "Description must not exceed 1000 characters.";
         }
 
         if (!formData.category) {
-            newErrors.category =
-                "Please select a maintenance category.";
+            nextErrors.category = "Please select a category.";
         }
 
         if (!formData.priority) {
-            newErrors.priority =
-                "Please select a priority.";
+            nextErrors.priority = "Please select a priority.";
         }
 
-        setErrors(newErrors);
+        setErrors(nextErrors);
 
-        return Object.keys(newErrors).length === 0;
+        return Object.keys(nextErrors).length === 0;
     };
 
     const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if (!validate()) {
-            return;
-        }
+        if (submitLockRef.current || success) return;
+
+        if (!validate()) return;
+
+        submitLockRef.current = true;
+        setSubmitting(true);
+        setError("");
 
         try {
-            setSubmitting(true);
-            setError("");
-            setSuccess("");
-
-            /*
-             * IMPORTANT:
-             * Send exactly the fields required by
-             * CreateMaintenanceRequestDTO.
-             */
+            // Keep the existing CreateMaintenanceRequestDTO payload unchanged.
             const requestData = {
                 propertyId: Number(formData.propertyId),
                 title: formData.title.trim(),
@@ -181,103 +282,143 @@ const CreateMaintenance = () => {
 
             await createMaintenance(requestData);
 
-            setSuccess(
-                "Maintenance request submitted successfully."
-            );
+            if (!mountedRef.current) return;
 
-            setTimeout(() => {
-    navigate("/tenant/maintenance");
-}, 1200);
+            setSuccess(true);
+
+            redirectTimerRef.current = setTimeout(() => {
+                if (mountedRef.current) {
+                    navigate("/tenant/maintenance", { replace: true });
+                }
+            }, 1400);
         } catch (err) {
-            console.error(
-                "Failed to create maintenance request:",
-                err
-            );
+            if (!mountedRef.current) return;
 
-            const backendMessage =
+            setError(
                 err?.response?.data?.message ||
-                err?.response?.data?.error ||
-                "Unable to submit maintenance request. Please try again.";
-
-            setError(backendMessage);
+                    err?.response?.data?.error ||
+                    err?.message ||
+                    "Unable to submit your maintenance request. Please try again."
+            );
         } finally {
-            setSubmitting(false);
+            if (mountedRef.current) {
+                setSubmitting(false);
+            }
+            submitLockRef.current = false;
         }
     };
 
-   const handleCancel = () => {
-    navigate("/tenant/maintenance");
-};
+    const handleCancel = () => {
+        if (!submitting) {
+            navigate("/tenant/maintenance");
+        }
+    };
 
     if (loadingLeases) {
         return (
-            <div className="maintenance-create-page">
+            <main className="maintenance-create-page">
                 <div className="maintenance-create-loading">
-                    <div className="maintenance-spinner"></div>
-
-                    <h3>Loading your properties...</h3>
-
+                    <div className="maintenance-loading-icon">
+                        <LoaderCircle size={27} />
+                    </div>
+                    <h2>Loading your properties</h2>
                     <p>
-                        Please wait while we load your active
-                        rental properties.
+                        Please wait while we find your active rental properties.
                     </p>
+                    <div className="maintenance-loading-line" />
                 </div>
-            </div>
+            </main>
         );
     }
 
-    if (!loadingLeases && leases.length === 0) {
+    if (leaseError) {
         return (
-            <div className="maintenance-create-page">
+            <main className="maintenance-create-page">
                 <div className="maintenance-create-header">
                     <div>
+                        <span className="maintenance-breadcrumb">
+                            Maintenance / New Request
+                        </span>
                         <h1>Create Maintenance Request</h1>
-                        <p>
-                            Report an issue with your rented
-                            property.
-                        </p>
+                        <p>Report an issue with your rented property.</p>
                     </div>
                 </div>
 
-                <div className="maintenance-no-property">
-                    <div className="maintenance-no-property-icon">
-                        !
+                <section className="maintenance-state-card">
+                    <div className="maintenance-state-icon error">
+                        <AlertCircle size={27} />
                     </div>
+                    <h2>Unable to load your properties</h2>
+                    <p>{leaseError}</p>
+                    <div className="maintenance-state-actions">
+                        <button
+                            type="button"
+                            className="maintenance-submit-btn"
+                            onClick={loadMyProperties}
+                        >
+                            <LoaderCircle size={16} />
+                            Try Again
+                        </button>
+                        <button
+                            type="button"
+                            className="maintenance-secondary-btn"
+                            onClick={handleCancel}
+                        >
+                            Back to Maintenance
+                        </button>
+                    </div>
+                </section>
+            </main>
+        );
+    }
 
+    if (properties.length === 0) {
+        return (
+            <main className="maintenance-create-page">
+                <div className="maintenance-create-header">
+                    <div>
+                        <span className="maintenance-breadcrumb">
+                            Maintenance / New Request
+                        </span>
+                        <h1>Create Maintenance Request</h1>
+                        <p>Report an issue with your rented property.</p>
+                    </div>
+                </div>
+
+                <section className="maintenance-state-card">
+                    <div className="maintenance-state-icon warning">
+                        <Building2 size={27} />
+                    </div>
                     <h2>No Active Property Found</h2>
-
                     <p>
-                        You need an active lease before you can
-                        submit a maintenance request.
+                        You need an active lease before you can submit a
+                        maintenance request. Once your lease is active, your
+                        property will appear here.
                     </p>
-
                     <button
                         type="button"
                         className="maintenance-secondary-btn"
-                        onClick={() => navigate("/tenant/maintenance")}
+                        onClick={handleCancel}
                     >
+                        <ArrowLeft size={16} />
                         Back to Maintenance
                     </button>
-                </div>
-            </div>
+                </section>
+            </main>
         );
     }
 
     return (
-        <div className="maintenance-create-page">
-
-            {/* Header */}
-            <div className="maintenance-create-header">
-                <div>
-                    <div className="maintenance-breadcrumb">
-                        Maintenance / New Request
-                    </div>
-
+        <main className="maintenance-create-page">
+            <header className="maintenance-create-header">
+                <div className="maintenance-create-heading">
+                    <span className="maintenance-breadcrumb">
+                        Maintenance <span>/</span> New Request
+                    </span>
                     <h1>Create Maintenance Request</h1>
-
                     <p>
-                        Report a maintenance issue with your
-                        rented property.
+                        Tell your property owner what needs attention. Include
+                        enough detail to help them understand the issue.
                     </p>
                 </div>
 
@@ -287,17 +428,14 @@ const CreateMaintenance = () => {
                     onClick={handleCancel}
                     disabled={submitting}
                 >
-                    Cancel
+                    <ArrowLeft size={16} />
+                    Back to Requests
                 </button>
-            </div>
+            </header>
 
-            {/* Error */}
             {error && (
-                <div className="maintenance-alert maintenance-alert-error">
-                    <span className="maintenance-alert-icon">
-                        !
-                    </span>
-
+                <div className="maintenance-alert maintenance-alert-error" role="alert">
+                    <AlertCircle size={19} />
                     <div>
                         <strong>Unable to submit request</strong>
                         <p>{error}</p>
@@ -305,101 +443,99 @@ const CreateMaintenance = () => {
                 </div>
             )}
 
-            {/* Success */}
             {success && (
-                <div className="maintenance-alert maintenance-alert-success">
-                    <span className="maintenance-alert-icon">
-                        ✓
-                    </span>
-
+                <div className="maintenance-alert maintenance-alert-success" role="status">
+                    <CheckCircle2 size={20} />
                     <div>
-                        <strong>Request submitted</strong>
-                        <p>{success}</p>
+                        <strong>Request submitted successfully</strong>
+                        <p>
+                            Your maintenance request has been sent to the
+                            property owner. Redirecting to your requests...
+                        </p>
                     </div>
                 </div>
             )}
 
-            {/* Form */}
             <form
                 className="maintenance-create-form"
                 onSubmit={handleSubmit}
+                noValidate
             >
-                <div className="maintenance-form-card">
-
+                <section className="maintenance-form-card">
                     <div className="maintenance-form-card-header">
+                        <div className="maintenance-form-header-icon">
+                            <ClipboardList size={20} />
+                        </div>
                         <div>
                             <h2>Request Details</h2>
-
                             <p>
-                                Provide information about the
-                                maintenance issue.
+                                Complete the information below to submit your
+                                maintenance request.
                             </p>
                         </div>
                     </div>
 
                     <div className="maintenance-form-body">
-
-                        {/* Property */}
                         <div className="maintenance-form-group full-width">
-                            <label htmlFor="propertyId">
-                                Property
-                                <span className="required">*</span>
-                            </label>
+                            <div className="maintenance-label-row">
+                                <label htmlFor="propertyId">
+                                    Property <span className="required">*</span>
+                                </label>
+                            </div>
 
-                            <select
-                                id="propertyId"
-                                name="propertyId"
-                                value={formData.propertyId}
-                                onChange={handleChange}
-                                disabled={
-                                    submitting ||
-                                    leases.length === 1
-                                }
-                                className={
-                                    errors.propertyId
-                                        ? "input-error"
-                                        : ""
-                                }
-                            >
-                                <option value="">
-                                    Select property
-                                </option>
-
-                                {leases.map((lease) => (
-                                    <option
-                                        key={lease.id}
-                                        value={lease.propertyId}
-                                    >
-                                        {lease.propertyName ||
-                                            `Property #${lease.propertyId}`}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="maintenance-input-with-icon">
+                                <Building2 size={17} />
+                                <select
+                                    id="propertyId"
+                                    name="propertyId"
+                                    value={formData.propertyId}
+                                    onChange={handleChange}
+                                    disabled={submitting || properties.length === 1}
+                                    aria-invalid={Boolean(errors.propertyId)}
+                                    aria-describedby={
+                                        errors.propertyId ? "propertyId-error" : undefined
+                                    }
+                                    className={errors.propertyId ? "input-error" : ""}
+                                >
+                                    <option value="">Select your property</option>
+                                    {properties.map((property) => (
+                                        <option
+                                            key={property.propertyId}
+                                            value={property.propertyId}
+                                        >
+                                            {property.propertyName}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
                             {errors.propertyId && (
-                                <span className="field-error">
+                                <span className="field-error" id="propertyId-error">
                                     {errors.propertyId}
                                 </span>
                             )}
 
-                            {leases.length === 1 && (
+                            {properties.length === 1 && (
                                 <span className="field-help">
-                                    Your active property has been
-                                    selected automatically.
+                                    Your active property has been selected
+                                    automatically.
+                                </span>
+                            )}
+
+                            {selectedProperty && (
+                                <span className="maintenance-selected-property">
+                                    <CheckCircle2 size={14} />
+                                    Request will be submitted for{" "}
+                                    <strong>{selectedProperty.propertyName}</strong>
                                 </span>
                             )}
                         </div>
 
-                        {/* Title */}
                         <div className="maintenance-form-group full-width">
-                            <div className="label-row">
+                            <div className="maintenance-label-row">
                                 <label htmlFor="title">
-                                    Issue Title
-                                    <span className="required">
-                                        *
-                                    </span>
+                                    Issue Title <span className="required">*</span>
                                 </label>
-
                                 <span className="character-count">
                                     {formData.title.length}/150
                                 </span>
@@ -413,31 +549,24 @@ const CreateMaintenance = () => {
                                 onChange={handleChange}
                                 placeholder="e.g. Bathroom tap is leaking"
                                 maxLength={150}
-                                disabled={submitting}
-                                className={
-                                    errors.title
-                                        ? "input-error"
-                                        : ""
-                                }
+                                disabled={submitting || success}
+                                aria-invalid={Boolean(errors.title)}
+                                aria-describedby={errors.title ? "title-error" : undefined}
+                                className={errors.title ? "input-error" : ""}
                             />
 
                             {errors.title && (
-                                <span className="field-error">
+                                <span className="field-error" id="title-error">
                                     {errors.title}
                                 </span>
                             )}
                         </div>
 
-                        {/* Description */}
                         <div className="maintenance-form-group full-width">
-                            <div className="label-row">
+                            <div className="maintenance-label-row">
                                 <label htmlFor="description">
-                                    Description
-                                    <span className="required">
-                                        *
-                                    </span>
+                                    Description <span className="required">*</span>
                                 </label>
-
                                 <span className="character-count">
                                     {formData.description.length}/1000
                                 </span>
@@ -448,134 +577,126 @@ const CreateMaintenance = () => {
                                 name="description"
                                 value={formData.description}
                                 onChange={handleChange}
-                                placeholder="Describe the problem in detail..."
+                                placeholder="Describe the issue, where it is located, when it started, and any other useful details..."
                                 rows={6}
                                 maxLength={1000}
-                                disabled={submitting}
-                                className={
-                                    errors.description
-                                        ? "input-error"
-                                        : ""
+                                disabled={submitting || success}
+                                aria-invalid={Boolean(errors.description)}
+                                aria-describedby={
+                                    errors.description ? "description-error" : undefined
                                 }
+                                className={errors.description ? "input-error" : ""}
                             />
 
                             {errors.description && (
-                                <span className="field-error">
+                                <span className="field-error" id="description-error">
                                     {errors.description}
                                 </span>
                             )}
+                            <span className="field-help">
+                                Clear details help the property owner understand
+                                and assess the issue.
+                            </span>
                         </div>
 
-                        {/* Category */}
                         <div className="maintenance-form-group">
-                            <label htmlFor="category">
-                                Category
-                                <span className="required">*</span>
-                            </label>
+                            <div className="maintenance-label-row">
+                                <label htmlFor="category">
+                                    Category <span className="required">*</span>
+                                </label>
+                            </div>
 
                             <select
                                 id="category"
                                 name="category"
                                 value={formData.category}
                                 onChange={handleChange}
-                                disabled={submitting}
-                                className={
-                                    errors.category
-                                        ? "input-error"
-                                        : ""
+                                disabled={submitting || success}
+                                aria-invalid={Boolean(errors.category)}
+                                aria-describedby={
+                                    errors.category ? "category-error" : undefined
                                 }
+                                className={errors.category ? "input-error" : ""}
                             >
-                                <option value="">
-                                    Select category
-                                </option>
-
-                                {categories.map((category) => (
-                                    <option
-                                        key={category}
-                                        value={category}
-                                    >
-                                        {category.replace(
-                                            "_",
-                                            " "
-                                        )}
+                                <option value="">Select category</option>
+                                {CATEGORIES.map((category) => (
+                                    <option key={category.value} value={category.value}>
+                                        {category.label}
                                     </option>
                                 ))}
                             </select>
 
                             {errors.category && (
-                                <span className="field-error">
+                                <span className="field-error" id="category-error">
                                     {errors.category}
                                 </span>
                             )}
                         </div>
 
-                        {/* Priority */}
                         <div className="maintenance-form-group">
-                            <label htmlFor="priority">
-                                Priority
-                                <span className="required">*</span>
-                            </label>
+                            <div className="maintenance-label-row">
+                                <label htmlFor="priority">
+                                    Priority <span className="required">*</span>
+                                </label>
+                            </div>
 
                             <select
                                 id="priority"
                                 name="priority"
                                 value={formData.priority}
                                 onChange={handleChange}
-                                disabled={submitting}
-                                className={
-                                    errors.priority
-                                        ? "input-error"
-                                        : ""
+                                disabled={submitting || success}
+                                aria-invalid={Boolean(errors.priority)}
+                                aria-describedby={
+                                    errors.priority ? "priority-error" : undefined
                                 }
+                                className={errors.priority ? "input-error" : ""}
                             >
-                                {priorities.map((priority) => (
-                                    <option
-                                        key={priority}
-                                        value={priority}
-                                    >
-                                        {priority}
+                                {PRIORITIES.map((priority) => (
+                                    <option key={priority.value} value={priority.value}>
+                                        {priority.label}
                                     </option>
                                 ))}
                             </select>
 
                             {errors.priority && (
-                                <span className="field-error">
+                                <span className="field-error" id="priority-error">
                                     {errors.priority}
                                 </span>
                             )}
+
+                            <span className="field-help">
+                                {PRIORITIES.find(
+                                    (priority) => priority.value === formData.priority
+                                )?.description}
+                            </span>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {/* Information */}
-                <div className="maintenance-info-card">
+                <aside className="maintenance-info-card">
                     <div className="maintenance-info-icon">
-                        i
+                        <Info size={19} />
                     </div>
-
-                    <div>
+                    <div className="maintenance-info-content">
                         <h3>What happens next?</h3>
-
                         <p>
-                            Your request will be sent to the
-                            property owner. They can review,
-                            start, resolve, and close the
-                            maintenance request.
+                            Your request is sent to the property owner. They
+                            can review it, start the work, mark it resolved,
+                            and close the request.
                         </p>
-
                         <div className="maintenance-status-flow">
-                            <span>OPEN</span>
-                            <span>→</span>
-                            <span>IN PROGRESS</span>
-                            <span>→</span>
-                            <span>RESOLVED</span>
-                            <span>→</span>
-                            <span>CLOSED</span>
+                            <span className="flow-open">OPEN</span>
+                            <span className="flow-arrow">→</span>
+                            <span className="flow-progress">IN PROGRESS</span>
+                            <span className="flow-arrow">→</span>
+                            <span className="flow-resolved">RESOLVED</span>
+                            <span className="flow-arrow">→</span>
+                            <span className="flow-closed">CLOSED</span>
                         </div>
                     </div>
-                </div>
+                </aside>
 
-                {/* Actions */}
                 <div className="maintenance-form-actions">
                     <button
                         type="button"
@@ -589,20 +710,28 @@ const CreateMaintenance = () => {
                     <button
                         type="submit"
                         className="maintenance-submit-btn"
-                        disabled={submitting}
+                        disabled={submitting || success}
                     >
                         {submitting ? (
                             <>
-                                <span className="button-spinner"></span>
+                                <LoaderCircle size={17} className="maintenance-button-spinner" />
                                 Submitting...
                             </>
+                        ) : success ? (
+                            <>
+                                <CheckCircle2 size={17} />
+                                Submitted
+                            </>
                         ) : (
-                            "Submit Request"
+                            <>
+                                <Send size={16} />
+                                Submit Request
+                            </>
                         )}
                     </button>
                 </div>
             </form>
-        </div>
+        </main>
     );
 };
 

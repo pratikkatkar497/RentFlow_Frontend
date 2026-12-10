@@ -1,11 +1,13 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     Building2,
     CheckCircle2,
+    Info,
     Loader2,
     Save,
+    Sparkles,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -13,134 +15,210 @@ import { createOrganization } from "../../../services/adminOrganizationService";
 
 import "./CreateOrganization.css";
 
+const INITIAL_FORM = {
+    name: "",
+    slug: "",
+    description: "",
+};
+
+const slugify = (value) =>
+    value
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 100);
+
 const CreateOrganization = () => {
     const navigate = useNavigate();
 
-    const [formData, setFormData] = useState({
-        name: "",
-        slug: "",
-        description: "",
-    });
-
+    const [formData, setFormData] = useState(INITIAL_FORM);
     const [errors, setErrors] = useState({});
     const [apiError, setApiError] = useState("");
-    const [success, setSuccess] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [success, setSuccess] = useState(false);
 
-    const handleChange = (event) => {
-        const { name, value } = event.target;
+    const slugManuallyEditedRef = useRef(false);
+    const submittingRef = useRef(false);
+    const redirectTimerRef = useRef(null);
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+
+        return () => {
+            mountedRef.current = false;
+
+            if (redirectTimerRef.current) {
+                clearTimeout(redirectTimerRef.current);
+            }
+        };
+    }, []);
+
+    const clearFieldError = useCallback((field) => {
+        setErrors((current) => {
+            if (!current[field]) return current;
+
+            const next = { ...current };
+            delete next[field];
+            return next;
+        });
+    }, []);
+
+    const handleNameChange = (event) => {
+        const name = event.target.value;
 
         setFormData((current) => ({
             ...current,
-            [name]: value,
+            name,
+            ...(!slugManuallyEditedRef.current
+                ? { slug: slugify(name) }
+                : {}),
         }));
 
-        setErrors((current) => ({
-            ...current,
-            [name]: "",
-        }));
+        clearFieldError("name");
+
+        if (!slugManuallyEditedRef.current) {
+            clearFieldError("slug");
+        }
 
         setApiError("");
     };
 
-    const validate = () => {
-        const newErrors = {};
+    const handleSlugChange = (event) => {
+        slugManuallyEditedRef.current = true;
 
+        setFormData((current) => ({
+            ...current,
+            slug: event.target.value.toLowerCase().replace(/\s+/g, "-"),
+        }));
+
+        clearFieldError("slug");
+        setApiError("");
+    };
+
+    const handleDescriptionChange = (event) => {
+        setFormData((current) => ({
+            ...current,
+            description: event.target.value,
+        }));
+
+        clearFieldError("description");
+        setApiError("");
+    };
+
+    const handleGenerateSlug = () => {
+        const generatedSlug = slugify(formData.name);
+
+        slugManuallyEditedRef.current = true;
+
+        setFormData((current) => ({
+            ...current,
+            slug: generatedSlug,
+        }));
+
+        clearFieldError("slug");
+        setApiError("");
+    };
+
+    const validate = () => {
+        const nextErrors = {};
         const name = formData.name.trim();
         const slug = formData.slug.trim();
         const description = formData.description.trim();
 
         if (!name) {
-            newErrors.name = "Organization name is required.";
+            nextErrors.name = "Organization name is required.";
         } else if (name.length > 100) {
-            newErrors.name =
-                "Organization name must not exceed 100 characters.";
+            nextErrors.name = "Organization name must not exceed 100 characters.";
         }
 
         if (!slug) {
-            newErrors.slug = "Organization slug is required.";
+            nextErrors.slug = "Organization slug is required.";
         } else if (slug.length > 100) {
-            newErrors.slug =
-                "Organization slug must not exceed 100 characters.";
+            nextErrors.slug = "Organization slug must not exceed 100 characters.";
         } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-            newErrors.slug =
-                "Use lowercase letters, numbers, and hyphens only.";
+            nextErrors.slug =
+                "Use lowercase letters, numbers, and single hyphens only.";
         }
 
         if (description.length > 255) {
-            newErrors.description =
-                "Description must not exceed 255 characters.";
+            nextErrors.description = "Description must not exceed 255 characters.";
         }
 
-        setErrors(newErrors);
-
-        return Object.keys(newErrors).length === 0;
+        setErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
     };
 
     const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if (!validate()) {
-            return;
-        }
+        if (submittingRef.current || !validate()) return;
+
+        submittingRef.current = true;
+        setSaving(true);
+        setApiError("");
 
         try {
-            setSaving(true);
-            setApiError("");
-
             const response = await createOrganization({
                 name: formData.name.trim(),
                 slug: formData.slug.trim(),
-                description:
-                    formData.description.trim() || null,
+                description: formData.description.trim() || null,
             });
 
             if (!response || response.success === false) {
                 throw new Error(
-                    response?.message ||
-                        "Unable to create organization."
+                    response?.message || "Unable to create organization."
                 );
             }
 
+            if (!mountedRef.current) return;
+
             setSuccess(true);
 
-            setTimeout(() => {
-                navigate("/admin/organizations");
+            redirectTimerRef.current = setTimeout(() => {
+                if (mountedRef.current) {
+                    navigate("/admin/organizations", { replace: true });
+                }
             }, 1200);
-        } catch (err) {
-            console.error(
-                "Error creating organization:",
-                err
-            );
+        } catch (error) {
+            if (!mountedRef.current) return;
 
-            const status = err?.response?.status;
+            const status = error?.response?.status;
             const backendMessage =
-                err?.response?.data?.message ||
-                err?.response?.data?.error;
+                error?.response?.data?.message ||
+                error?.response?.data?.error;
 
             if (status === 401) {
-                setApiError(
-                    "Your session has expired. Please log in again."
-                );
+                setApiError("Your session has expired. Please log in again.");
             } else if (status === 403) {
                 setApiError(
                     "You do not have permission to create organizations."
                 );
-            } else if (status === 400 || status === 409) {
+            } else if (status === 409) {
                 setApiError(
                     backendMessage ||
-                        err?.message ||
-                        "An organization with this slug may already exist."
+                        "An organization with this slug already exists. Try another slug."
+                );
+            } else if (status === 400) {
+                setApiError(
+                    backendMessage ||
+                        error?.message ||
+                        "Please check the organization details and try again."
                 );
             } else {
                 setApiError(
                     backendMessage ||
-                        err?.message ||
+                        error?.message ||
                         "Unable to create organization. Please try again."
                 );
             }
         } finally {
-            setSaving(false);
+            if (mountedRef.current) {
+                setSaving(false);
+            }
+
+            submittingRef.current = false;
         }
     };
 
@@ -152,38 +230,29 @@ const CreateOrganization = () => {
 
     if (success) {
         return (
-            <div className="create-organization-page">
-                <div className="create-organization-success">
-
+            <main className="create-organization-page">
+                <section
+                    className="create-organization-success"
+                    role="status"
+                    aria-live="polite"
+                >
                     <div className="create-organization-success-icon">
                         <CheckCircle2 size={34} />
                     </div>
 
-                    <h1>
-                        Organization Created
-                    </h1>
-
+                    <h1>Organization Created</h1>
                     <p>
-                        The organization has been created
-                        successfully.
+                        Your new organization has been created successfully.
                     </p>
-
-                    <span>
-                        Redirecting to organizations...
-                    </span>
-
-                </div>
-            </div>
+                    <span>Redirecting to organizations...</span>
+                </section>
+            </main>
         );
     }
 
     return (
-        <div className="create-organization-page">
-
-            {/* Header */}
-
-            <div className="create-organization-header">
-
+        <main className="create-organization-page">
+            <header className="create-organization-header">
                 <button
                     type="button"
                     className="create-organization-back"
@@ -191,230 +260,231 @@ const CreateOrganization = () => {
                     disabled={saving}
                 >
                     <ArrowLeft size={17} />
-                    Back to Organizations
+                    <span>Back to Organizations</span>
                 </button>
 
-                <div className="create-organization-title">
-
-                    <div className="create-organization-icon">
-                        <Building2 size={22} />
+                <div className="create-organization-heading">
+                    <div className="create-organization-heading-icon">
+                        <Building2 size={23} />
                     </div>
 
-                    <div>
-                        <h1>
-                            Create Organization
-                        </h1>
-
+                    <div className="create-organization-heading-copy">
+                        <div className="create-organization-eyebrow">
+                            SUPER ADMIN
+                        </div>
+                        <h1>Create Organization</h1>
                         <p>
-                            Add a new organization to the
-                            RentFlow platform.
+                            Add a new organization to your RentFlow platform.
                         </p>
                     </div>
-
                 </div>
-
-            </div>
-
-            {/* API Error */}
+            </header>
 
             {apiError && (
-                <div className="create-organization-api-error">
-                    <span>
-                        {apiError}
-                    </span>
+                <div
+                    className="create-organization-api-error"
+                    role="alert"
+                >
+                    <Info size={18} />
+                    <span>{apiError}</span>
                 </div>
             )}
-
-            {/* Form */}
 
             <form
                 className="create-organization-form"
                 onSubmit={handleSubmit}
                 noValidate
             >
-
-                <div className="create-organization-card">
-
+                <section className="create-organization-card">
                     <div className="create-organization-card-header">
-                        <h2>
-                            Organization Information
-                        </h2>
-
-                        <p>
-                            Enter the basic details for this
-                            organization.
-                        </p>
+                        <div>
+                            <h2>Organization Information</h2>
+                            <p>
+                                Provide the basic details used to identify
+                                this organization.
+                            </p>
+                        </div>
+                        <span className="create-organization-required-note">
+                            <span>*</span> Required fields
+                        </span>
                     </div>
 
                     <div className="create-organization-fields">
-
-                        {/* Name */}
-
                         <div className="create-organization-field full">
-
-                            <label htmlFor="name">
-                                Organization Name
-                                <span>*</span>
+                            <label htmlFor="organization-name">
+                                Organization Name <span>*</span>
                             </label>
 
                             <input
-                                id="name"
+                                id="organization-name"
                                 name="name"
                                 type="text"
                                 value={formData.name}
-                                onChange={handleChange}
+                                onChange={handleNameChange}
                                 placeholder="e.g. ABC Properties"
                                 maxLength={100}
                                 disabled={saving}
-                                className={
+                                autoComplete="organization"
+                                aria-invalid={Boolean(errors.name)}
+                                aria-describedby={
                                     errors.name
-                                        ? "has-error"
-                                        : ""
+                                        ? "organization-name-error"
+                                        : "organization-name-help"
                                 }
+                                className={errors.name ? "has-error" : ""}
                             />
 
                             <div className="create-organization-field-footer">
-
                                 {errors.name ? (
-                                    <small className="field-error">
+                                    <small
+                                        id="organization-name-error"
+                                        className="field-error"
+                                    >
                                         {errors.name}
                                     </small>
                                 ) : (
-                                    <small>
-                                        Maximum 100 characters.
+                                    <small id="organization-name-help">
+                                        Enter the official organization name.
                                     </small>
                                 )}
 
-                                <small>
+                                <small className="character-count">
                                     {formData.name.length}/100
                                 </small>
-
                             </div>
-
                         </div>
 
-                        {/* Slug */}
+                        <div className="create-organization-field full">
+                            <div className="create-organization-label-row">
+                                <label htmlFor="organization-slug">
+                                    Organization Slug <span>*</span>
+                                </label>
 
-                        <div className="create-organization-field">
+                                <button
+                                    type="button"
+                                    className="create-organization-generate"
+                                    onClick={handleGenerateSlug}
+                                    disabled={saving || !formData.name.trim()}
+                                >
+                                    <Sparkles size={14} />
+                                    Generate from name
+                                </button>
+                            </div>
 
-                            <label htmlFor="slug">
-                                Organization Slug
-                                <span>*</span>
-                            </label>
-
-                            <input
-                                id="slug"
-                                name="slug"
-                                type="text"
-                                value={formData.slug}
-                                onChange={handleChange}
-                                placeholder="e.g. abc-properties"
-                                maxLength={100}
-                                disabled={saving}
-                                className={
-                                    errors.slug
-                                        ? "has-error"
-                                        : ""
-                                }
-                            />
+                            <div
+                                className={`create-organization-slug-input ${
+                                    errors.slug ? "has-error" : ""
+                                }`}
+                            >
+                                <span className="create-organization-slug-prefix">
+                                    /
+                                </span>
+                                <input
+                                    id="organization-slug"
+                                    name="slug"
+                                    type="text"
+                                    value={formData.slug}
+                                    onChange={handleSlugChange}
+                                    placeholder="abc-properties"
+                                    maxLength={100}
+                                    disabled={saving}
+                                    autoComplete="off"
+                                    spellCheck="false"
+                                    aria-invalid={Boolean(errors.slug)}
+                                    aria-describedby={
+                                        errors.slug
+                                            ? "organization-slug-error"
+                                            : "organization-slug-help"
+                                    }
+                                />
+                            </div>
 
                             <div className="create-organization-field-footer">
-
                                 {errors.slug ? (
-                                    <small className="field-error">
+                                    <small
+                                        id="organization-slug-error"
+                                        className="field-error"
+                                    >
                                         {errors.slug}
                                     </small>
                                 ) : (
-                                    <small>
-                                        Lowercase letters,
-                                        numbers and hyphens.
+                                    <small id="organization-slug-help">
+                                        Unique identifier. Use lowercase
+                                        letters, numbers, and hyphens.
                                     </small>
                                 )}
 
-                                <small>
+                                <small className="character-count">
                                     {formData.slug.length}/100
                                 </small>
-
                             </div>
-
                         </div>
 
-                        {/* Description */}
-
-                        <div className="create-organization-field">
-
-                            <label htmlFor="description">
+                        <div className="create-organization-field full">
+                            <label htmlFor="organization-description">
                                 Description
+                                <span className="optional-label">Optional</span>
                             </label>
 
                             <textarea
-                                id="description"
+                                id="organization-description"
                                 name="description"
                                 value={formData.description}
-                                onChange={handleChange}
-                                placeholder="Brief description of the organization..."
+                                onChange={handleDescriptionChange}
+                                placeholder="Add a short description about this organization..."
                                 maxLength={255}
                                 rows={4}
                                 disabled={saving}
-                                className={
+                                aria-invalid={Boolean(errors.description)}
+                                aria-describedby={
                                     errors.description
-                                        ? "has-error"
-                                        : ""
+                                        ? "organization-description-error"
+                                        : "organization-description-help"
+                                }
+                                className={
+                                    errors.description ? "has-error" : ""
                                 }
                             />
 
                             <div className="create-organization-field-footer">
-
                                 {errors.description ? (
-                                    <small className="field-error">
+                                    <small
+                                        id="organization-description-error"
+                                        className="field-error"
+                                    >
                                         {errors.description}
                                     </small>
                                 ) : (
-                                    <small>
-                                        Optional.
+                                    <small id="organization-description-help">
+                                        A brief overview to help identify this
+                                        organization.
                                     </small>
                                 )}
 
-                                <small>
-                                    {
-                                        formData.description
-                                            .length
-                                    }
-                                    /255
+                                <small className="character-count">
+                                    {formData.description.length}/255
                                 </small>
-
                             </div>
-
                         </div>
-
                     </div>
+                </section>
 
-                </div>
-
-                {/* Info */}
-
-                <div className="create-organization-info">
-
-                    <Building2 size={18} />
-
+                <aside className="create-organization-info">
+                    <div className="create-organization-info-icon">
+                        <Info size={18} />
+                    </div>
                     <div>
-                        <strong>
-                            Organization setup
-                        </strong>
-
+                        <strong>About organization slugs</strong>
                         <p>
-                            The organization slug is used as
-                            a stable identifier and should be
-                            unique across RentFlow.
+                            The slug is a stable identifier for this
+                            organization and must be unique across RentFlow.
+                            Choose it carefully before creating the
+                            organization.
                         </p>
                     </div>
-
-                </div>
-
-                {/* Actions */}
+                </aside>
 
                 <div className="create-organization-actions">
-
                     <button
                         type="button"
                         className="create-organization-cancel"
@@ -444,14 +514,10 @@ const CreateOrganization = () => {
                             </>
                         )}
                     </button>
-
                 </div>
-
             </form>
-
-        </div>
+        </main>
     );
 };
 
 export default CreateOrganization;
-

@@ -1,29 +1,90 @@
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     AlertCircle,
     Building2,
     CheckCircle2,
+    Clock3,
     CreditCard,
     RefreshCw,
     Users,
+    XCircle,
+    TrendingUp,
+    Layers3,
 } from "lucide-react";
 
 import { getSubscriptionPlanAnalytics } from "../../services/adminService";
 import "./SubscriptionAnalytics.css";
 
-const formatNumber = (value) => {
-    if (value === null || value === undefined) {
-        return "—";
-    }
+const STATUS_CONFIG = [
+    {
+        key: "activeSubscriptions",
+        label: "Active",
+        className: "active",
+    },
+    {
+        key: "trialSubscriptions",
+        label: "Trial",
+        className: "trial",
+    },
+    {
+        key: "expiredSubscriptions",
+        label: "Expired",
+        className: "expired",
+    },
+    {
+        key: "cancelledSubscriptions",
+        label: "Cancelled",
+        className: "cancelled",
+    },
+];
 
-    return Number(value).toLocaleString("en-IN");
+const numberValue = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, number) : 0;
 };
 
-const SummaryCard = ({ icon, label, value, description, color }) => (
-    <div className="subscription-analytics-card">
+const formatNumber = (value) =>
+    numberValue(value).toLocaleString("en-IN");
+
+const extractAnalytics = (response) => {
+    if (response?.success === false) {
+        throw new Error(
+            response.message || "Unable to load subscription analytics."
+        );
+    }
+
+    let data = response?.data ?? response;
+
+    if (data?.success === false) {
+        throw new Error(
+            data.message || "Unable to load subscription analytics."
+        );
+    }
+
+    if (data?.data !== undefined) {
+        data = data.data;
+    }
+
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    throw new Error(
+        "The server returned an unexpected subscription analytics format."
+    );
+};
+
+const SummaryCard = ({
+    icon: Icon,
+    label,
+    value,
+    description,
+    color,
+}) => (
+    <article className="subscription-analytics-card">
         <div className={`subscription-analytics-icon ${color}`}>
-            {icon}
+            <Icon size={21} />
         </div>
 
         <div className="subscription-analytics-card-content">
@@ -31,8 +92,72 @@ const SummaryCard = ({ icon, label, value, description, color }) => (
             <strong>{formatNumber(value)}</strong>
             <small>{description}</small>
         </div>
-    </div>
+    </article>
 );
+
+const StatusBadge = ({ value, status }) => (
+    <span className={`subscription-status ${status}`}>
+        {formatNumber(value)}
+    </span>
+);
+
+const PlanDistribution = ({ plan }) => {
+    const active = numberValue(plan.activeSubscriptions);
+    const trial = numberValue(plan.trialSubscriptions);
+    const expired = numberValue(plan.expiredSubscriptions);
+    const cancelled = numberValue(plan.cancelledSubscriptions);
+
+    const total = active + trial + expired + cancelled;
+
+    const segments = [
+        { value: active, className: "active" },
+        { value: trial, className: "trial" },
+        { value: expired, className: "expired" },
+        { value: cancelled, className: "cancelled" },
+    ];
+
+    return (
+        <div className="subscription-plan-distribution">
+            <div className="subscription-plan-distribution-header">
+                <strong>{plan.planName || "Unnamed plan"}</strong>
+                <span>{formatNumber(total)} subscriptions</span>
+            </div>
+
+            <div
+                className="subscription-distribution-bar"
+                role="img"
+                aria-label={`${formatNumber(active)} active, ${formatNumber(
+                    trial
+                )} trial, ${formatNumber(expired)} expired, ${formatNumber(
+                    cancelled
+                )} cancelled`}
+            >
+                {segments.map((segment) => {
+                    const percentage =
+                        total > 0 ? (segment.value / total) * 100 : 0;
+
+                    return (
+                        <span
+                            key={segment.className}
+                            className={`distribution-segment ${segment.className}`}
+                            style={{ width: `${percentage}%` }}
+                        />
+                    );
+                })}
+            </div>
+
+            <div className="subscription-distribution-legend">
+                {segments.map((segment) => (
+                    <span key={segment.className}>
+                        <i className={segment.className} />
+                        {segment.className}
+                        <strong>{formatNumber(segment.value)}</strong>
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+};
 
 const SubscriptionAnalytics = () => {
     const [analytics, setAnalytics] = useState([]);
@@ -40,79 +165,132 @@ const SubscriptionAnalytics = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
+    const mountedRef = useRef(false);
+    const requestIdRef = useRef(0);
+
     const fetchAnalytics = useCallback(async (isRefresh = false) => {
+        const requestId = ++requestIdRef.current;
+
+        if (isRefresh) {
+            setRefreshing(true);
+        } else {
+            setLoading(true);
+        }
+
+        setError("");
+
         try {
-            if (isRefresh) {
-                setRefreshing(true);
-            } else {
-                setLoading(true);
-            }
-
-            setError("");
-
             const response = await getSubscriptionPlanAnalytics();
+            const result = extractAnalytics(response);
 
-            if (!response?.success || !Array.isArray(response?.data)) {
-                throw new Error(
-                    response?.message ||
-                    "Unable to load subscription analytics."
-                );
+            if (
+                !mountedRef.current ||
+                requestId !== requestIdRef.current
+            ) {
+                return;
             }
 
-            setAnalytics(response.data);
-        } catch (err) {
+            setAnalytics(result);
+        } catch (requestError) {
+            if (
+                !mountedRef.current ||
+                requestId !== requestIdRef.current
+            ) {
+                return;
+            }
+
             setError(
-                err.response?.data?.message ||
-                err.message ||
-                "Unable to load subscription analytics."
+                requestError?.response?.data?.message ||
+                    requestError?.message ||
+                    "Unable to load subscription analytics."
             );
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (
+                mountedRef.current &&
+                requestId === requestIdRef.current
+            ) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, []);
 
     useEffect(() => {
+        mountedRef.current = true;
         fetchAnalytics();
+
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+        };
     }, [fetchAnalytics]);
 
-    const totals = analytics.reduce(
-        (result, plan) => ({
-            organizations:
-                result.organizations + Number(plan.totalOrganizations || 0),
-            ownerPlanMemberships:
-                result.ownerPlanMemberships + Number(plan.totalOwners || 0),
-            active:
-                result.active + Number(plan.activeSubscriptions || 0),
-            trial:
-                result.trial + Number(plan.trialSubscriptions || 0),
-            expired:
-                result.expired + Number(plan.expiredSubscriptions || 0),
-            cancelled:
-                result.cancelled + Number(plan.cancelledSubscriptions || 0),
-        }),
-        {
-            organizations: 0,
-            ownerPlanMemberships: 0,
-            active: 0,
-            trial: 0,
-            expired: 0,
-            cancelled: 0,
-        }
-    );
+    const totals = useMemo(() => {
+        return analytics.reduce(
+            (result, plan) => ({
+                organizations:
+                    result.organizations +
+                    numberValue(plan.totalOrganizations),
+
+                owners:
+                    result.owners +
+                    numberValue(plan.totalOwners),
+
+                active:
+                    result.active +
+                    numberValue(plan.activeSubscriptions),
+
+                trial:
+                    result.trial +
+                    numberValue(plan.trialSubscriptions),
+
+                expired:
+                    result.expired +
+                    numberValue(plan.expiredSubscriptions),
+
+                cancelled:
+                    result.cancelled +
+                    numberValue(plan.cancelledSubscriptions),
+            }),
+            {
+                organizations: 0,
+                owners: 0,
+                active: 0,
+                trial: 0,
+                expired: 0,
+                cancelled: 0,
+            }
+        );
+    }, [analytics]);
+
+    const totalSubscriptions =
+        totals.active +
+        totals.trial +
+        totals.expired +
+        totals.cancelled;
+
+    const hasData = analytics.length > 0;
 
     if (loading) {
         return (
             <section className="subscription-analytics-section">
                 <div className="subscription-analytics-heading">
                     <div>
+                        <span className="subscription-analytics-eyebrow">
+                            PLATFORM INSIGHTS
+                        </span>
                         <h2>Subscription Analytics</h2>
-                        <p>Loading plan-wise subscription information...</p>
+                        <p>
+                            Understand plan adoption and subscription
+                            performance across organizations.
+                        </p>
                     </div>
                 </div>
 
                 <div className="subscription-analytics-loading">
-                    Loading subscription analytics...
+                    <RefreshCw size={23} className="subscription-analytics-spin" />
+                    <strong>Loading subscription analytics</strong>
+                    <span>Fetching the latest plan information...</span>
                 </div>
             </section>
         );
@@ -122,22 +300,29 @@ const SubscriptionAnalytics = () => {
         <section className="subscription-analytics-section">
             <div className="subscription-analytics-heading">
                 <div>
+                    <span className="subscription-analytics-eyebrow">
+                        PLATFORM INSIGHTS
+                    </span>
+
                     <h2>Subscription Analytics</h2>
+
                     <p>
-                        Organization and owner distribution across subscription
-                        plans
+                        Understand plan adoption and subscription
+                        performance across organizations.
                     </p>
                 </div>
 
                 <button
                     type="button"
-                    className="admin-secondary-button"
+                    className="subscription-analytics-refresh"
                     onClick={() => fetchAnalytics(true)}
                     disabled={refreshing}
                 >
                     <RefreshCw
                         size={16}
-                        className={refreshing ? "admin-spin" : ""}
+                        className={
+                            refreshing ? "subscription-analytics-spin" : ""
+                        }
                     />
                     {refreshing ? "Refreshing..." : "Refresh"}
                 </button>
@@ -146,6 +331,7 @@ const SubscriptionAnalytics = () => {
             {error && (
                 <div className="subscription-analytics-error" role="alert">
                     <AlertCircle size={18} />
+
                     <span>{error}</span>
 
                     <button
@@ -158,27 +344,49 @@ const SubscriptionAnalytics = () => {
                 </div>
             )}
 
-            {!error && (
+            {!hasData && !error ? (
+                <div className="subscription-analytics-empty-state">
+                    <div>
+                        <Layers3 size={27} />
+                    </div>
+
+                    <h3>No subscription analytics available</h3>
+
+                    <p>
+                        Plan-wise subscription information will appear here
+                        when subscription records are available.
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() => fetchAnalytics(true)}
+                        disabled={refreshing}
+                    >
+                        <RefreshCw size={15} />
+                        Refresh data
+                    </button>
+                </div>
+            ) : hasData ? (
                 <>
                     <div className="subscription-analytics-summary">
                         <SummaryCard
-                            icon={<Building2 size={21} />}
-                            label="Subscribed Organizations"
+                            icon={Building2}
+                            label="Organizations"
                             value={totals.organizations}
-                            description="Across all plans"
+                            description="Across subscription plans"
                             color="subscription-icon-blue"
                         />
 
                         <SummaryCard
-                            icon={<Users size={21} />}
+                            icon={Users}
                             label="Owners Across Plans"
-                            value={totals.ownerPlanMemberships}
-                            description="Sum of per-plan distinct owner counts"
+                            value={totals.owners}
+                            description="Sum of plan-wise owner counts"
                             color="subscription-icon-purple"
                         />
 
                         <SummaryCard
-                            icon={<CheckCircle2 size={21} />}
+                            icon={CheckCircle2}
                             label="Active Subscriptions"
                             value={totals.active}
                             description="Currently active"
@@ -186,12 +394,110 @@ const SubscriptionAnalytics = () => {
                         />
 
                         <SummaryCard
-                            icon={<CreditCard size={21} />}
+                            icon={Clock3}
+                            label="Trial Subscriptions"
+                            value={totals.trial}
+                            description="Currently in trial"
+                            color="subscription-icon-indigo"
+                        />
+
+                        <SummaryCard
+                            icon={CreditCard}
                             label="Expired Subscriptions"
                             value={totals.expired}
-                            description="Expired subscriptions"
+                            description="Subscriptions expired"
                             color="subscription-icon-orange"
                         />
+
+                        <SummaryCard
+                            icon={XCircle}
+                            label="Cancelled Subscriptions"
+                            value={totals.cancelled}
+                            description="Subscriptions cancelled"
+                            color="subscription-icon-red"
+                        />
+                    </div>
+
+                    <div className="subscription-analytics-overview">
+                        <div className="subscription-analytics-overview-heading">
+                            <div>
+                                <h3>Subscription Status Overview</h3>
+                                <p>
+                                    Distribution of current subscription
+                                    statuses across all plans.
+                                </p>
+                            </div>
+
+                            <span className="subscription-total-count">
+                                <TrendingUp size={15} />
+                                {formatNumber(totalSubscriptions)} total
+                            </span>
+                        </div>
+
+                        <div className="subscription-overview-bar">
+                            {STATUS_CONFIG.map((status) => {
+                                const value = totals[
+                                    status.key === "activeSubscriptions"
+                                        ? "active"
+                                        : status.key === "trialSubscriptions"
+                                          ? "trial"
+                                          : status.key === "expiredSubscriptions"
+                                            ? "expired"
+                                            : "cancelled"
+                                ];
+
+                                const percentage =
+                                    totalSubscriptions > 0
+                                        ? (value / totalSubscriptions) * 100
+                                        : 0;
+
+                                return (
+                                    <span
+                                        key={status.key}
+                                        className={`overview-segment ${status.className}`}
+                                        style={{
+                                            width: `${percentage}%`,
+                                        }}
+                                    />
+                                );
+                            })}
+                        </div>
+
+                        <div className="subscription-overview-legend">
+                            {STATUS_CONFIG.map((status) => {
+                                const value = numberValue(
+                                    totals[
+                                        status.key === "activeSubscriptions"
+                                            ? "active"
+                                            : status.key === "trialSubscriptions"
+                                              ? "trial"
+                                              : status.key === "expiredSubscriptions"
+                                                ? "expired"
+                                                : "cancelled"
+                                    ]
+                                );
+
+                                const percentage =
+                                    totalSubscriptions > 0
+                                        ? (
+                                              (value / totalSubscriptions) *
+                                              100
+                                          ).toFixed(1)
+                                        : "0.0";
+
+                                return (
+                                    <div
+                                        key={status.key}
+                                        className="subscription-overview-legend-item"
+                                    >
+                                        <i className={status.className} />
+                                        <span>{status.label}</span>
+                                        <strong>{formatNumber(value)}</strong>
+                                        <small>{percentage}%</small>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     <div className="subscription-analytics-table-card">
@@ -199,9 +505,15 @@ const SubscriptionAnalytics = () => {
                             <div>
                                 <h3>Plan-wise Breakdown</h3>
                                 <p>
-                                    Current subscription status grouped by plan
+                                    Subscription activity and organization
+                                    distribution by plan.
                                 </p>
                             </div>
+
+                            <span className="subscription-plan-count">
+                                {analytics.length}{" "}
+                                {analytics.length === 1 ? "Plan" : "Plans"}
+                            </span>
                         </div>
 
                         <div className="subscription-analytics-table-wrapper">
@@ -219,109 +531,147 @@ const SubscriptionAnalytics = () => {
                                 </thead>
 
                                 <tbody>
-                                    {analytics.length > 0 ? (
-                                        analytics.map((plan) => (
-                                            <tr key={plan.planId}>
-                                                <td>
-                                                    <strong className="subscription-plan-name">
-                                                        {plan.planName}
-                                                    </strong>
-                                                </td>
+                                    {analytics.map((plan) => (
+                                        <tr key={plan.planId}>
+                                            <td>
+                                                <strong className="subscription-plan-name">
+                                                    {plan.planName || "Unnamed plan"}
+                                                </strong>
+                                            </td>
 
-                                                <td>
-                                                    {formatNumber(
-                                                        plan.totalOrganizations
-                                                    )}
-                                                </td>
+                                            <td>
+                                                {formatNumber(
+                                                    plan.totalOrganizations
+                                                )}
+                                            </td>
 
-                                                <td>
-                                                    {formatNumber(
-                                                        plan.totalOwners
-                                                    )}
-                                                </td>
+                                            <td>
+                                                {formatNumber(plan.totalOwners)}
+                                            </td>
 
-                                                <td>
-                                                    <span className="subscription-status active">
-                                                        {formatNumber(
-                                                            plan.activeSubscriptions
-                                                        )}
-                                                    </span>
-                                                </td>
+                                            <td>
+                                                <StatusBadge
+                                                    value={plan.activeSubscriptions}
+                                                    status="active"
+                                                />
+                                            </td>
 
-                                                <td>
-                                                    <span className="subscription-status trial">
-                                                        {formatNumber(
-                                                            plan.trialSubscriptions
-                                                        )}
-                                                    </span>
-                                                </td>
+                                            <td>
+                                                <StatusBadge
+                                                    value={plan.trialSubscriptions}
+                                                    status="trial"
+                                                />
+                                            </td>
 
-                                                <td>
-                                                    <span className="subscription-status expired">
-                                                        {formatNumber(
-                                                            plan.expiredSubscriptions
-                                                        )}
-                                                    </span>
-                                                </td>
+                                            <td>
+                                                <StatusBadge
+                                                    value={plan.expiredSubscriptions}
+                                                    status="expired"
+                                                />
+                                            </td>
 
-                                                <td>
-                                                    <span className="subscription-status cancelled">
-                                                        {formatNumber(
-                                                            plan.cancelledSubscriptions
-                                                        )}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr>
-                                            <td
-                                                colSpan="7"
-                                                className="subscription-analytics-empty"
-                                            >
-                                                No subscription analytics
-                                                available.
+                                            <td>
+                                                <StatusBadge
+                                                    value={plan.cancelledSubscriptions}
+                                                    status="cancelled"
+                                                />
                                             </td>
                                         </tr>
-                                    )}
+                                    ))}
                                 </tbody>
 
-                                {analytics.length > 0 && (
-                                    <tfoot>
-                                        <tr>
-                                            <td>Total</td>
-                                            <td>
-                                                {formatNumber(
-                                                    totals.organizations
-                                                )}
-                                            </td>
-                                            <td>
-                                                {formatNumber(
-                                                    totals.ownerPlanMemberships
-                                                )}
-                                            </td>
-                                            <td>{formatNumber(totals.active)}</td>
-                                            <td>{formatNumber(totals.trial)}</td>
-                                            <td>{formatNumber(totals.expired)}</td>
-                                            <td>
-                                                {formatNumber(totals.cancelled)}
-                                            </td>
-                                        </tr>
-                                    </tfoot>
-                                )}
+                                <tfoot>
+                                    <tr>
+                                        <td>Total</td>
+                                        <td>{formatNumber(totals.organizations)}</td>
+                                        <td>{formatNumber(totals.owners)}</td>
+                                        <td>{formatNumber(totals.active)}</td>
+                                        <td>{formatNumber(totals.trial)}</td>
+                                        <td>{formatNumber(totals.expired)}</td>
+                                        <td>{formatNumber(totals.cancelled)}</td>
+                                    </tr>
+                                </tfoot>
                             </table>
+                        </div>
+
+                        <div className="subscription-analytics-mobile-list">
+                            {analytics.map((plan) => (
+                                <article
+                                    className="subscription-analytics-plan-card"
+                                    key={plan.planId}
+                                >
+                                    <div className="subscription-plan-card-heading">
+                                        <strong>
+                                            {plan.planName || "Unnamed plan"}
+                                        </strong>
+                                        <span>
+                                            {formatNumber(
+                                                plan.totalOrganizations
+                                            )}{" "}
+                                            organizations
+                                        </span>
+                                    </div>
+
+                                    <div className="subscription-plan-card-metrics">
+                                        <div>
+                                            <span>Owners</span>
+                                            <strong>
+                                                {formatNumber(plan.totalOwners)}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Active</span>
+                                            <strong>
+                                                {formatNumber(
+                                                    plan.activeSubscriptions
+                                                )}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Trial</span>
+                                            <strong>
+                                                {formatNumber(
+                                                    plan.trialSubscriptions
+                                                )}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Expired</span>
+                                            <strong>
+                                                {formatNumber(
+                                                    plan.expiredSubscriptions
+                                                )}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Cancelled</span>
+                                            <strong>
+                                                {formatNumber(
+                                                    plan.cancelledSubscriptions
+                                                )}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    <PlanDistribution plan={plan} />
+                                </article>
+                            ))}
                         </div>
                     </div>
 
                     <p className="subscription-analytics-note">
-                        Note: Owner counts are distinct within each plan.
-                        The combined owner figure adds plan-wise counts and
-                        may count an owner more than once if they own
-                        organizations on different plans. This report shows
-                        current subscriptions, not lifetime purchase history.
+                        Owner counts are distinct within each plan. The
+                        combined owner figure adds plan-wise counts and may
+                        count an owner more than once if they own organizations
+                        on different plans. This report shows current
+                        subscription status, not lifetime purchase history.
                     </p>
                 </>
-            )}
+            ) : null}
         </section>
     );
 };
