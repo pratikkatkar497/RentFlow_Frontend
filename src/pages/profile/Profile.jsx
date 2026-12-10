@@ -42,7 +42,7 @@ const getApiData = (response) => {
 
     return response.data ?? response;
 };
-const hasProfileRef = useRef(false);
+
 const formatRole = (role) => {
     if (!role) return "User";
 
@@ -172,7 +172,7 @@ const Profile = () => {
     const loadProfile = useCallback(async (isRefresh = false) => {
         const requestId = ++requestIdRef.current;
 
-        if (isRefresh && hasProfileRef.current) {
+        if (isRefresh && profile) {
             setRefreshing(true);
         } else {
             setLoading(true);
@@ -193,7 +193,7 @@ const Profile = () => {
             }
 
             setProfile(profileData);
-            hasProfileRef.current = true;
+
             if (profileData.role === "TENANT") {
                 const [propertyResult, leaseResult] = await Promise.allSettled([
                     getMyProperty(),
@@ -241,7 +241,7 @@ const Profile = () => {
                 setRefreshing(false);
             }
         }
-    }, []);
+    }, [profile]);
 
     useEffect(() => {
         mountedRef.current = true;
