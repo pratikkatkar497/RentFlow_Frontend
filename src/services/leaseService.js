@@ -22,7 +22,6 @@ export const getLeases = async (
     }
 
     const response = await api.get(`/leases?${params.toString()}`);
-
     return response.data;
 };
 
@@ -46,7 +45,6 @@ export const updateLease = async (id, leaseData) => {
     return response.data;
 };
 
-
 export const activateLease = async (id) => {
     const response = await api.post(`/leases/${id}/activate`);
     return response.data;
@@ -57,14 +55,11 @@ export const terminateLease = async (id) => {
     return response.data;
 };
 
-
 /**
  * Fetch the currently active lease
  * for the authenticated tenant.
  */
-export const getMyActiveLease = async () => {
-    const response = await api.get("/leases/my/active");
-
+export const getMyActiveLease = async (config = {}) => {
+    const response = await api.get("/leases/my/active", config);
     return response.data;
 };
-

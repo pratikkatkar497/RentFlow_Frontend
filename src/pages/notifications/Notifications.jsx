@@ -1,17 +1,18 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Bell,
     CheckCheck,
     Clock3,
     CreditCard,
     FileText,
-    Home,
     Loader2,
     RefreshCw,
     Wrench,
     AlertCircle,
     CalendarDays,
+    CheckCircle2,
+    Inbox,
 } from "lucide-react";
 
 import {
@@ -24,53 +25,30 @@ import {
 import "./Notifications.css";
 
 const getNotificationIcon = (type) => {
-    switch (type) {
-        case "PAYMENT_DUE":
-        case "PAYMENT_OVERDUE":
-        case "PAYMENT_RECEIVED":
-            return <CreditCard size={20} />;
-
-        case "MAINTENANCE_CREATED":
-        case "MAINTENANCE_STARTED":
-        case "MAINTENANCE_RESOLVED":
-        case "MAINTENANCE_CLOSED":
-            return <Wrench size={20} />;
-
-        case "LEASE_CREATED":
-        case "LEASE_ACTIVATED":
-        case "LEASE_TERMINATED":
-        case "LEASE_EXPIRING":
-            return <FileText size={20} />;
-
-        default:
-            return <Bell size={20} />;
+    if (type?.startsWith("PAYMENT")) {
+        return <CreditCard size={20} />;
     }
+
+    if (type?.startsWith("MAINTENANCE")) {
+        return <Wrench size={20} />;
+    }
+
+    if (type?.startsWith("LEASE")) {
+        return <FileText size={20} />;
+    }
+
+    return <Bell size={20} />;
 };
 
 const getNotificationTypeClass = (type) => {
-    if (!type) {
-        return "default";
-    }
-
-    if (type.startsWith("PAYMENT")) {
-        return "payment";
-    }
-
-    if (type.startsWith("MAINTENANCE")) {
-        return "maintenance";
-    }
-
-    if (type.startsWith("LEASE")) {
-        return "lease";
-    }
-
+    if (type?.startsWith("PAYMENT")) return "payment";
+    if (type?.startsWith("MAINTENANCE")) return "maintenance";
+    if (type?.startsWith("LEASE")) return "lease";
     return "default";
 };
 
 const formatNotificationType = (type) => {
-    if (!type) {
-        return "Notification";
-    }
+    if (!type) return "Notification";
 
     return type
         .replaceAll("_", " ")
@@ -78,15 +56,13 @@ const formatNotificationType = (type) => {
         .replace(/\b\w/g, (letter) => letter.toUpperCase());
 };
 
-const formatDateTime = (dateValue) => {
-    if (!dateValue) {
-        return "";
-    }
+const formatDateTime = (value) => {
+    if (!value) return "Date unavailable";
 
-    const date = new Date(dateValue);
+    const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return "";
+        return "Date unavailable";
     }
 
     return date.toLocaleString("en-IN", {
@@ -98,111 +74,104 @@ const formatDateTime = (dateValue) => {
     });
 };
 
-const extractData = (response) => {
-    if (!response) {
-        return [];
-    }
+const extractNotifications = (response) => {
+    if (Array.isArray(response)) return response;
 
-    if (Array.isArray(response)) {
-        return response;
-    }
+    const candidates = [
+        response?.data,
+        response?.result,
+        response?.content,
+        response?.data?.content,
+        response?.data?.data,
+        response?.result?.content,
+    ];
 
-    if (Array.isArray(response.data)) {
-        return response.data;
-    }
-
-    if (Array.isArray(response.result)) {
-        return response.result;
-    }
-
-    return [];
+    return candidates.find(Array.isArray) || [];
 };
 
-const extractErrorMessage = (error) => {
-    return (
-        error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        error?.message ||
-        "Unable to load notifications. Please try again."
-    );
-};
+const isUnreadNotification = (notification) =>
+    String(notification?.status || "").toUpperCase() === "UNREAD";
 
-const LoadingState = () => {
-    return (
-        <div className="notifications-loading">
-            {[1, 2, 3, 4].map((item) => (
-                <div className="notification-skeleton" key={item}>
-                    <div className="skeleton skeleton-icon"></div>
+const getErrorMessage = (error) =>
+    error?.response?.data?.message ||
+    error?.response?.data?.error ||
+    error?.message ||
+    "Unable to load notifications. Please try again.";
 
-                    <div className="skeleton-content">
-                        <div className="skeleton skeleton-title"></div>
-                        <div className="skeleton skeleton-message"></div>
-                        <div className="skeleton skeleton-date"></div>
-                    </div>
+const LoadingState = () => (
+    <div className="notifications-loading" aria-label="Loading notifications">
+        {[1, 2, 3, 4].map((item) => (
+            <div className="notification-skeleton" key={item}>
+                <div className="skeleton skeleton-icon" />
+                <div className="skeleton-content">
+                    <div className="skeleton skeleton-title" />
+                    <div className="skeleton skeleton-message" />
+                    <div className="skeleton skeleton-date" />
                 </div>
-            ))}
-        </div>
-    );
-};
-
-const EmptyState = ({ unreadOnly }) => {
-    return (
-        <div className="notifications-empty">
-            <div className="empty-icon">
-                <Bell size={30} />
             </div>
+        ))}
+    </div>
+);
 
-            <h3>
-                {unreadOnly
-                    ? "You're all caught up"
-                    : "No notifications yet"}
-            </h3>
-
-            <p>
-                {unreadOnly
-                    ? "You don't have any unread notifications."
-                    : "Important updates about your leases, payments and maintenance will appear here."}
-            </p>
+const EmptyState = ({ unreadOnly }) => (
+    <section className="notifications-empty">
+        <div className="empty-icon">
+            {unreadOnly ? (
+                <CheckCircle2 size={30} />
+            ) : (
+                <Inbox size={30} />
+            )}
         </div>
-    );
-};
 
-const ErrorState = ({ message, onRetry }) => {
-    return (
-        <div className="notifications-error">
-            <div className="error-icon">
-                <AlertCircle size={28} />
-            </div>
+        <h3>
+            {unreadOnly
+                ? "You're all caught up"
+                : "No notifications yet"}
+        </h3>
 
-            <div>
-                <h3>Something went wrong</h3>
-                <p>{message}</p>
-            </div>
+        <p>
+            {unreadOnly
+                ? "You don't have any unread notifications. New updates will appear here."
+                : "Updates about your properties, leases, payments and maintenance will appear here."}
+        </p>
+    </section>
+);
 
-            <button
-                type="button"
-                className="notification-retry-btn"
-                onClick={onRetry}
-            >
-                <RefreshCw size={16} />
-                Retry
-            </button>
+const ErrorState = ({ message, onRetry }) => (
+    <section className="notifications-error" role="alert">
+        <div className="error-icon">
+            <AlertCircle size={23} />
         </div>
-    );
-};
 
-const NotificationItem = ({ notification, onRead }) => {
-    const isUnread =
-        notification.status === "UNREAD" ||
-        notification.status === "unread";
+        <div className="notifications-error-copy">
+            <h3>Unable to load notifications</h3>
+            <p>{message}</p>
+        </div>
 
+        <button
+            type="button"
+            className="notification-retry-btn"
+            onClick={onRetry}
+        >
+            <RefreshCw size={15} />
+            Retry
+        </button>
+    </section>
+);
+
+const NotificationItem = ({
+    notification,
+    onRead,
+    isProcessing,
+}) => {
+    const isUnread = isUnreadNotification(notification);
     const typeClass = getNotificationTypeClass(notification.type);
 
     return (
         <article
             className={`notification-item ${
                 isUnread ? "notification-unread" : ""
-            }`}
+            } ${isProcessing ? "notification-processing" : ""}`}
         >
             <div className={`notification-icon ${typeClass}`}>
                 {getNotificationIcon(notification.type)}
@@ -210,26 +179,24 @@ const NotificationItem = ({ notification, onRead }) => {
 
             <div className="notification-content">
                 <div className="notification-top">
-                    <div>
+                    <div className="notification-heading">
                         <span className={`notification-type ${typeClass}`}>
                             {formatNotificationType(notification.type)}
                         </span>
 
-                        <h3>{notification.title}</h3>
+                        <h3>{notification.title || "Notification"}</h3>
                     </div>
 
                     {isUnread && (
-                        <span
-                            className="unread-indicator"
-                            aria-label="Unread notification"
-                        >
+                        <span className="unread-indicator">
+                            <span />
                             New
                         </span>
                     )}
                 </div>
 
                 <p className="notification-message">
-                    {notification.message}
+                    {notification.message || "No additional details available."}
                 </p>
 
                 <div className="notification-footer">
@@ -243,10 +210,25 @@ const NotificationItem = ({ notification, onRead }) => {
                             type="button"
                             className="mark-read-btn"
                             onClick={() => onRead(notification.id)}
+                            disabled={isProcessing}
                         >
-                            <CheckCheck size={15} />
-                            Mark as read
+                            {isProcessing ? (
+                                <Loader2
+                                    size={15}
+                                    className="notification-spinner"
+                                />
+                            ) : (
+                                <CheckCheck size={15} />
+                            )}
+                            {isProcessing ? "Updating…" : "Mark as read"}
                         </button>
+                    )}
+
+                    {!isUnread && (
+                        <span className="read-label">
+                            <CheckCircle2 size={14} />
+                            Read
+                        </span>
                     )}
                 </div>
             </div>
@@ -257,14 +239,18 @@ const NotificationItem = ({ notification, onRead }) => {
 const Notifications = () => {
     const [notifications, setNotifications] = useState([]);
     const [activeFilter, setActiveFilter] = useState("ALL");
-
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
-    const [markingId, setMarkingId] = useState(null);
+    const [processingIds, setProcessingIds] = useState(() => new Set());
     const [markingAll, setMarkingAll] = useState(false);
 
+    const requestIdRef = useRef(0);
+    const processingIdsRef = useRef(new Set());
+    const markingAllRef = useRef(false);
+
     const loadNotifications = useCallback(async () => {
+        const requestId = ++requestIdRef.current;
+
         try {
             setLoading(true);
             setError("");
@@ -274,58 +260,90 @@ const Notifications = () => {
                     ? await getUnreadNotifications()
                     : await getMyNotifications();
 
-            setNotifications(extractData(response));
+            const result = extractNotifications(response);
+
+            if (requestId === requestIdRef.current) {
+                setNotifications(result);
+            }
         } catch (err) {
-            setError(extractErrorMessage(err));
-            setNotifications([]);
+            if (requestId === requestIdRef.current) {
+                setError(getErrorMessage(err));
+                setNotifications([]);
+            }
         } finally {
-            setLoading(false);
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
     }, [activeFilter]);
 
     useEffect(() => {
         loadNotifications();
+
+        return () => {
+            requestIdRef.current += 1;
+        };
     }, [loadNotifications]);
 
-    const unreadCount = useMemo(() => {
-        return notifications.filter(
-            (notification) =>
-                notification.status === "UNREAD" ||
-                notification.status === "unread"
-        ).length;
-    }, [notifications]);
+    const unreadCount = useMemo(
+        () => notifications.filter(isUnreadNotification).length,
+        [notifications]
+    );
+
+    const totalCount = notifications.length;
 
     const handleMarkAsRead = async (notificationId) => {
-        try {
-            setMarkingId(notificationId);
+        if (
+            notificationId == null ||
+            processingIdsRef.current.has(notificationId) ||
+            markingAllRef.current
+        ) {
+            return;
+        }
 
+        processingIdsRef.current.add(notificationId);
+        setProcessingIds(new Set(processingIdsRef.current));
+        setError("");
+
+        try {
             await markAsRead(notificationId);
 
             setNotifications((current) =>
-                current.map((notification) =>
-                    notification.id === notificationId
-                        ? {
-                              ...notification,
-                              status: "READ",
-                          }
-                        : notification
-                )
+                activeFilter === "UNREAD"
+                    ? current.filter(
+                          (notification) => notification.id !== notificationId
+                      )
+                    : current.map((notification) =>
+                          notification.id === notificationId
+                              ? { ...notification, status: "READ" }
+                              : notification
+                      )
             );
         } catch (err) {
             setError(
                 err?.response?.data?.message ||
-                    "Unable to mark notification as read."
+                    "Unable to mark notification as read. Please try again."
             );
         } finally {
-            setMarkingId(null);
+            processingIdsRef.current.delete(notificationId);
+            setProcessingIds(new Set(processingIdsRef.current));
         }
     };
 
     const handleMarkAllAsRead = async () => {
-        try {
-            setMarkingAll(true);
-            setError("");
+        if (
+            markingAllRef.current ||
+            loading ||
+            unreadCount === 0
+        ) {
+            return;
+        }
 
+        markingAllRef.current = true;
+        setMarkingAll(true);
+        setError("");
+
+        try {
             await markAllAsRead();
 
             if (activeFilter === "UNREAD") {
@@ -344,35 +362,35 @@ const Notifications = () => {
                     "Unable to mark all notifications as read."
             );
         } finally {
+            markingAllRef.current = false;
             setMarkingAll(false);
         }
     };
 
     const handleFilterChange = (filter) => {
-        if (filter === activeFilter) {
-            return;
+        if (filter !== activeFilter) {
+            setActiveFilter(filter);
         }
-
-        setActiveFilter(filter);
     };
 
     return (
-        <div className="notifications-page">
+        <main className="notifications-page">
             <div className="notifications-container">
                 <header className="notifications-header">
-                    <div>
-                        <div className="notifications-title-row">
-                            <div className="notifications-title-icon">
-                                <Bell size={22} />
-                            </div>
+                    <div className="notifications-title-row">
+                        <div className="notifications-title-icon">
+                            <Bell size={22} />
+                        </div>
 
-                            <div>
-                                <h1>Notifications</h1>
-                                <p>
-                                    Stay updated with important activity in
-                                    your RentFlow account.
-                                </p>
-                            </div>
+                        <div className="notifications-heading-copy">
+                            <span className="notifications-eyebrow">
+                                YOUR ACTIVITY
+                            </span>
+                            <h1>Notifications</h1>
+                            <p>
+                                Stay informed about important activity across
+                                your RentFlow account.
+                            </p>
                         </div>
                     </div>
 
@@ -382,14 +400,10 @@ const Notifications = () => {
                         onClick={loadNotifications}
                         disabled={loading}
                     >
-                        {loading ? (
-                            <Loader2
-                                size={17}
-                                className="notification-spinner"
-                            />
-                        ) : (
-                            <RefreshCw size={17} />
-                        )}
+                        <RefreshCw
+                            size={16}
+                            className={loading ? "notification-spinner" : ""}
+                        />
                         Refresh
                     </button>
                 </header>
@@ -399,12 +413,10 @@ const Notifications = () => {
                         <div className="summary-card-icon">
                             <Bell size={19} />
                         </div>
-
-                        <div>
-                            <span>Total notifications</span>
-                            <strong>
-                                {loading ? "—" : notifications.length}
-                            </strong>
+                        <div className="summary-card-copy">
+                            <span>Notifications</span>
+                            <strong>{loading ? "—" : totalCount}</strong>
+                            <small>In this view</small>
                         </div>
                     </div>
 
@@ -412,69 +424,81 @@ const Notifications = () => {
                         <div className="summary-card-icon">
                             <CalendarDays size={19} />
                         </div>
-
-                        <div>
-                            <span>Unread</span>
-                            <strong>
-                                {loading ? "—" : unreadCount}
-                            </strong>
+                        <div className="summary-card-copy">
+                            <span>Unread notifications</span>
+                            <strong>{loading ? "—" : unreadCount}</strong>
+                            <small>Need your attention</small>
                         </div>
                     </div>
                 </section>
 
                 <section className="notifications-toolbar">
-                    <div className="notification-tabs">
-                        <button
-                            type="button"
-                            className={
-                                activeFilter === "ALL"
-                                    ? "notification-tab active"
-                                    : "notification-tab"
-                            }
-                            onClick={() => handleFilterChange("ALL")}
-                        >
-                            All
-                        </button>
-
-                        <button
-                            type="button"
-                            className={
-                                activeFilter === "UNREAD"
-                                    ? "notification-tab active"
-                                    : "notification-tab"
-                            }
-                            onClick={() => handleFilterChange("UNREAD")}
-                        >
-                            Unread
-                            {!loading && unreadCount > 0 && (
-                                <span className="tab-count">
-                                    {unreadCount}
-                                </span>
-                            )}
-                        </button>
+                    <div className="notification-toolbar-copy">
+                        <h2>Recent activity</h2>
+                        <p>Updates related to your rental operations</p>
                     </div>
 
-                    <button
-                        type="button"
-                        className="mark-all-btn"
-                        onClick={handleMarkAllAsRead}
-                        disabled={
-                            markingAll ||
-                            loading ||
-                            notifications.length === 0 ||
-                            unreadCount === 0
-                        }
-                    >
-                        {markingAll ? (
-                            <Loader2
-                                size={16}
-                                className="notification-spinner"
-                            />
-                        ) : (
-                            <CheckCheck size={16} />
-                        )}
-                        Mark all as read
-                    </button>
+                    <div className="notification-toolbar-actions">
+                        <div
+                            className="notification-tabs"
+                            role="tablist"
+                            aria-label="Notification filter"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeFilter === "ALL"}
+                                className={
+                                    activeFilter === "ALL"
+                                        ? "notification-tab active"
+                                        : "notification-tab"
+                                }
+                                onClick={() => handleFilterChange("ALL")}
+                            >
+                                All
+                            </button>
+
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeFilter === "UNREAD"}
+                                className={
+                                    activeFilter === "UNREAD"
+                                        ? "notification-tab active"
+                                        : "notification-tab"
+                                }
+                                onClick={() => handleFilterChange("UNREAD")}
+                            >
+                                Unread
+                                {!loading && unreadCount > 0 && (
+                                    <span className="tab-count">
+                                        {unreadCount}
+                                    </span>
+                                )}
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="mark-all-btn"
+                            onClick={handleMarkAllAsRead}
+                            disabled={
+                                markingAll ||
+                                loading ||
+                                unreadCount === 0
+                            }
+                        >
+                            {markingAll ? (
+                                <Loader2
+                                    size={15}
+                                    className="notification-spinner"
+                                />
+                            ) : (
+                                <CheckCheck size={15} />
+                            )}
+                            Mark all as read
+                        </button>
+                    </div>
                 </section>
 
                 {error && (
@@ -486,37 +510,36 @@ const Notifications = () => {
 
                 {!error && loading && <LoadingState />}
 
-                {!error &&
-                    !loading &&
-                    notifications.length === 0 && (
-                        <EmptyState
-                            unreadOnly={activeFilter === "UNREAD"}
-                        />
-                    )}
+                {!error && !loading && notifications.length === 0 && (
+                    <EmptyState unreadOnly={activeFilter === "UNREAD"} />
+                )}
 
                 {!error && !loading && notifications.length > 0 && (
                     <section className="notifications-list">
+                        <div className="notifications-list-heading">
+                            <span>
+                                {activeFilter === "UNREAD"
+                                    ? "Unread notifications"
+                                    : "All notifications"}
+                            </span>
+                            <span>
+                                {totalCount} {totalCount === 1 ? "item" : "items"}
+                            </span>
+                        </div>
+
                         {notifications.map((notification) => (
-                            <div
+                            <NotificationItem
                                 key={notification.id}
-                                className={
-                                    markingId === notification.id
-                                        ? "notification-processing"
-                                        : ""
-                                }
-                            >
-                                <NotificationItem
-                                    notification={notification}
-                                    onRead={handleMarkAsRead}
-                                />
-                            </div>
+                                notification={notification}
+                                onRead={handleMarkAsRead}
+                                isProcessing={processingIds.has(notification.id)}
+                            />
                         ))}
                     </section>
                 )}
             </div>
-        </div>
+        </main>
     );
 };
 
 export default Notifications;
-

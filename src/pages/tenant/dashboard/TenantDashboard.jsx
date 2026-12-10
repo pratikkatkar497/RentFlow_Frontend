@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Home,
@@ -20,8 +20,95 @@ import { getTenantDashboard } from "../../../services/dashboardService";
 import { getMyPayments } from "../../../services/paymentService";
 import "./TenantDashboard.css";
 
+const currencyFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+const isRequestCancelled = (error, signal) =>
+  signal?.aborted ||
+  error?.name === "AbortError" ||
+  error?.code === "ERR_CANCELED";
+
+const getPaymentRecords = (response) => {
+  const data = response?.data ?? response;
+
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.content)) return data.content;
+  if (Array.isArray(response?.content)) return response.content;
+
+  return [];
+};
+
+const findNextPaymentRecord = (response, dashboard) => {
+  const records = getPaymentRecords(response);
+
+  const unpaidPayments = records
+    .filter((payment) => {
+      if (!payment?.dueDate) return false;
+      if (String(payment.status).toUpperCase() === "PAID") return false;
+
+      if (
+        dashboard.leaseId &&
+        payment.leaseId &&
+        String(payment.leaseId) !== String(dashboard.leaseId)
+      ) {
+        return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      const dateComparison = String(a.dueDate).localeCompare(
+        String(b.dueDate)
+      );
+
+      if (dateComparison !== 0) return dateComparison;
+
+      const aMatches =
+        String(a.amount) === String(dashboard.nextPaymentAmount) &&
+        String(a.status).toUpperCase() ===
+          String(dashboard.nextPaymentStatus).toUpperCase();
+
+      const bMatches =
+        String(b.amount) === String(dashboard.nextPaymentAmount) &&
+        String(b.status).toUpperCase() ===
+          String(dashboard.nextPaymentStatus).toUpperCase();
+
+      return Number(bMatches) - Number(aMatches);
+    });
+
+  const matchingPayment = unpaidPayments.find((payment) => {
+    const dateMatches =
+      String(payment.dueDate) === String(dashboard.nextDueDate);
+
+    const amountMatches =
+      dashboard.nextPaymentAmount == null ||
+      Number(payment.amount) === Number(dashboard.nextPaymentAmount);
+
+    const statusMatches =
+      !dashboard.nextPaymentStatus ||
+      String(payment.status).toUpperCase() ===
+        String(dashboard.nextPaymentStatus).toUpperCase();
+
+    return dateMatches && amountMatches && statusMatches;
+  });
+
+  return matchingPayment || unpaidPayments[0] || null;
+};
+
 const TenantDashboard = () => {
   const navigate = useNavigate();
+
+  const requestControllerRef = useRef(null);
+  const dashboardRef = useRef(null);
 
   const [dashboard, setDashboard] = useState(null);
   const [nextPaymentRecord, setNextPaymentRecord] = useState(null);
@@ -29,103 +116,78 @@ const TenantDashboard = () => {
   const [error, setError] = useState("");
 
   const loadDashboard = useCallback(async () => {
-    try {
+    // Cancel any previous dashboard/payment requests.
+    requestControllerRef.current?.abort();
+
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    const { signal } = controller;
+
+    const isCurrentRequest = () =>
+      !signal.aborted && requestControllerRef.current === controller;
+
+    // Keep the last successful dashboard visible during background refresh.
+    if (!dashboardRef.current) {
       setLoading(true);
-      setError("");
+    }
 
-      const response = await getTenantDashboard();
-      const data = response?.data ?? response;
+    setError("");
 
-      if (!data || typeof data !== "object") {
+    try {
+      // Both APIs are independent, so request them in parallel.
+      const [dashboardResult, paymentResult] = await Promise.allSettled([
+        getTenantDashboard({ signal }),
+        getMyPayments({ signal }),
+      ]);
+
+      if (!isCurrentRequest()) return;
+
+      if (dashboardResult.status === "rejected") {
+        throw dashboardResult.reason;
+      }
+
+      const dashboardResponse = dashboardResult.value;
+      const dashboardData =
+        dashboardResponse?.data ?? dashboardResponse;
+
+      if (!dashboardData || typeof dashboardData !== "object") {
         throw new Error("Invalid dashboard response received.");
       }
 
-      setDashboard(data);
+      dashboardRef.current = dashboardData;
+      setDashboard(dashboardData);
 
-      // The dashboard DTO does not contain nextPaymentType.
-      // Read the tenant's actual payment records to get paymentType.
-      try {
-        const paymentResponse = await getMyPayments();
-        const paymentData = paymentResponse?.data;
-
-        const records = Array.isArray(paymentData)
-          ? paymentData
-          : Array.isArray(paymentData?.content)
-            ? paymentData.content
-            : Array.isArray(paymentResponse?.content)
-              ? paymentResponse.content
-              : [];
-
-        const unpaidPayments = records
-          .filter((payment) => {
-            if (!payment?.dueDate) return false;
-            if (String(payment.status).toUpperCase() === "PAID") {
-              return false;
-            }
-
-            if (
-              data.leaseId &&
-              payment.leaseId &&
-              String(payment.leaseId) !== String(data.leaseId)
-            ) {
-              return false;
-            }
-
-            return true;
-          })
-          .sort((a, b) => {
-            const dateComparison = String(a.dueDate).localeCompare(
-              String(b.dueDate)
-            );
-
-            if (dateComparison !== 0) return dateComparison;
-
-            // When dates are equal, prefer the record matching
-            // the dashboard's selected amount and status.
-            const aMatches =
-              String(a.amount) === String(data.nextPaymentAmount) &&
-              String(a.status).toUpperCase() ===
-                String(data.nextPaymentStatus).toUpperCase();
-
-            const bMatches =
-              String(b.amount) === String(data.nextPaymentAmount) &&
-              String(b.status).toUpperCase() ===
-                String(data.nextPaymentStatus).toUpperCase();
-
-            return Number(bMatches) - Number(aMatches);
-          });
-
-        // Prefer the payment record matching the dashboard's
-        // due date, amount and status.
-        const matchingPayment = unpaidPayments.find((payment) => {
-          const dateMatches =
-            String(payment.dueDate) === String(data.nextDueDate);
-
-          const amountMatches =
-            data.nextPaymentAmount == null ||
-            Number(payment.amount) === Number(data.nextPaymentAmount);
-
-          const statusMatches =
-            !data.nextPaymentStatus ||
-            String(payment.status).toUpperCase() ===
-              String(data.nextPaymentStatus).toUpperCase();
-
-          return dateMatches && amountMatches && statusMatches;
-        });
-
-        setNextPaymentRecord(matchingPayment || unpaidPayments[0] || null);
-      } catch (paymentError) {
-        // Keep the dashboard usable if the payment list fails.
-        console.error("Unable to load payment type:", paymentError);
+      if (paymentResult.status === "fulfilled") {
+        setNextPaymentRecord(
+          findNextPaymentRecord(paymentResult.value, dashboardData)
+        );
+      } else if (
+        !isRequestCancelled(paymentResult.reason, signal)
+      ) {
+        // Payment details are supplementary. Keep the dashboard usable
+        // even if the payment list cannot be loaded.
+        console.error(
+          "Unable to load tenant payment details:",
+          paymentResult.reason
+        );
         setNextPaymentRecord(null);
       }
     } catch (err) {
+      if (!isCurrentRequest() || isRequestCancelled(err, signal)) {
+        return;
+      }
+
       console.error("Tenant dashboard error:", err);
+
+      // Do not replace existing dashboard content if a refresh fails.
+      if (dashboardRef.current) return;
 
       if (err?.response?.status === 401) {
         setError("Your session has expired. Please login again.");
       } else if (err?.response?.status === 403) {
-        setError("You don't have permission to access the tenant dashboard.");
+        setError(
+          "You don't have permission to access the tenant dashboard."
+        );
       } else {
         setError(
           err?.response?.data?.message ||
@@ -135,12 +197,20 @@ const TenantDashboard = () => {
         );
       }
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) {
+        setLoading(false);
+        requestControllerRef.current = null;
+      }
     }
   }, []);
 
   useEffect(() => {
     loadDashboard();
+
+    return () => {
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
+    };
   }, [loadDashboard]);
 
   const formatCurrency = (amount) => {
@@ -152,11 +222,7 @@ const TenantDashboard = () => {
 
     if (!Number.isFinite(numericAmount)) return "—";
 
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(numericAmount);
+    return currencyFormatter.format(numericAmount);
   };
 
   const formatDate = (date) => {
@@ -164,23 +230,14 @@ const TenantDashboard = () => {
 
     if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const [year, month, day] = date.split("-").map(Number);
-
-      return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
+      return dateFormatter.format(new Date(year, month - 1, day));
     }
 
     const parsedDate = new Date(date);
 
     if (Number.isNaN(parsedDate.getTime())) return "—";
 
-    return parsedDate.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    return dateFormatter.format(parsedDate);
   };
 
   const getDaysRemaining = (date) => {
@@ -242,11 +299,10 @@ const TenantDashboard = () => {
     }
   };
 
-  const getPaymentTypeClass = (type) => {
-    return String(type || "").toUpperCase() === "SECURITY_DEPOSIT"
+  const getPaymentTypeClass = (type) =>
+    String(type || "").toUpperCase() === "SECURITY_DEPOSIT"
       ? "dashboard-payment-type security-deposit"
       : "dashboard-payment-type rent";
-  };
 
   const getPaymentStatusClass = (status) => {
     switch (String(status || "").toUpperCase()) {
@@ -255,7 +311,6 @@ const TenantDashboard = () => {
       case "PENDING":
         return "status-pending";
       case "OVERDUE":
-        return "status-overdue";
       case "FAILED":
         return "status-overdue";
       default:
@@ -347,7 +402,10 @@ const TenantDashboard = () => {
         <div className="dashboard-empty">
           <Home size={42} />
           <h2>No dashboard information available</h2>
-          <p>Your property and lease information will appear here once available.</p>
+          <p>
+            Your property and lease information will appear here once
+            available.
+          </p>
 
           <button
             type="button"
@@ -368,22 +426,18 @@ const TenantDashboard = () => {
   const hasNextPayment = Boolean(
     dashboard.nextPaymentStatus ||
       dashboard.nextDueDate ||
-      dashboard.nextPaymentAmount !== null &&
-        dashboard.nextPaymentAmount !== undefined
+      (dashboard.nextPaymentAmount !== null &&
+        dashboard.nextPaymentAmount !== undefined)
   );
 
   const daysRemaining = getDaysRemaining(dashboard.leaseEndDate);
   const leaseStatus = getLeaseStatus(dashboard.leaseEndDate);
   const tenantName = dashboard.tenantName?.trim() || "Tenant";
-
-  // Use the dashboard DTO for amount/date/status and the payment
-  // record for paymentType. No nextPaymentType DTO field is assumed.
   const nextPaymentType = nextPaymentRecord?.paymentType;
 
   return (
     <div className="tenant-dashboard">
-      {/* Header */}
-      <div className="tenant-dashboard-header">
+      <header className="tenant-dashboard-header">
         <div>
           <p className="dashboard-eyebrow">Tenant Dashboard</p>
           <h1>Welcome back, {tenantName}</h1>
@@ -399,10 +453,13 @@ const TenantDashboard = () => {
           disabled={loading}
           title="Refresh dashboard"
         >
-          <RefreshCw size={17} />
+          <RefreshCw
+            size={17}
+            className={loading ? "refresh-spinning" : ""}
+          />
           Refresh
         </button>
-      </div>
+      </header>
 
       {!hasActiveLease && (
         <section className="dashboard-no-lease">
@@ -419,9 +476,8 @@ const TenantDashboard = () => {
         </section>
       )}
 
-      {/* Summary cards */}
-      <div className="tenant-summary-grid">
-        <div className="tenant-summary-card">
+      <section className="tenant-summary-grid">
+        <article className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon rent-icon">
               <IndianRupee size={19} />
@@ -437,9 +493,9 @@ const TenantDashboard = () => {
           <p className="summary-description">
             {hasActiveLease ? "Your monthly rental amount" : "No active lease"}
           </p>
-        </div>
+        </article>
 
-        <div className="tenant-summary-card">
+        <article className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon payment-icon">
               <CreditCard size={19} />
@@ -471,9 +527,9 @@ const TenantDashboard = () => {
               ? `Due ${formatDate(dashboard.nextDueDate)}`
               : "No upcoming payment"}
           </p>
-        </div>
+        </article>
 
-        <div className="tenant-summary-card">
+        <article className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon status-icon">
               {getPaymentStatusIcon(dashboard.nextPaymentStatus)}
@@ -496,11 +552,13 @@ const TenantDashboard = () => {
           </div>
 
           <p className="summary-description">
-            {hasNextPayment ? "Current payment status" : "You're all caught up"}
+            {hasNextPayment
+              ? "Current payment status"
+              : "You're all caught up"}
           </p>
-        </div>
+        </article>
 
-        <div className="tenant-summary-card">
+        <article className="tenant-summary-card">
           <div className="summary-card-top">
             <div className="summary-icon lease-icon">
               <FileText size={19} />
@@ -532,12 +590,11 @@ const TenantDashboard = () => {
                 ? `Ends ${formatDate(dashboard.leaseEndDate)}`
                 : "Lease end date unavailable"}
           </p>
-        </div>
-      </div>
+        </article>
+      </section>
 
-      {/* Property and lease */}
-      <div className="tenant-dashboard-content">
-        <section className="dashboard-panel">
+      <section className="tenant-dashboard-content">
+        <article className="dashboard-panel">
           <div className="panel-header">
             <div>
               <p className="panel-eyebrow">PROPERTY</p>
@@ -577,9 +634,9 @@ const TenantDashboard = () => {
               </p>
             </div>
           )}
-        </section>
+        </article>
 
-        <section className="dashboard-panel">
+        <article className="dashboard-panel">
           <div className="panel-header">
             <div>
               <p className="panel-eyebrow">LEASE</p>
@@ -642,10 +699,9 @@ const TenantDashboard = () => {
               </p>
             </div>
           )}
-        </section>
-      </div>
+        </article>
+      </section>
 
-      {/* Next payment */}
       <section className="payment-overview-panel">
         <div className="payment-overview-left">
           <div className="payment-overview-icon">
@@ -703,7 +759,6 @@ const TenantDashboard = () => {
         </div>
       </section>
 
-      {/* Quick actions */}
       <section className="quick-actions-section">
         <div className="section-heading">
           <div>

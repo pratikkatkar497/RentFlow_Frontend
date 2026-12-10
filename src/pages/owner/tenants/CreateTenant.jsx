@@ -1,620 +1,805 @@
 
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  UserPlus,
+  User,
+  Contact,
+  BriefcaseBusiness,
+  Building2,
+  MapPin,
+  IdCard,
+  LockKeyhole,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  Save,
+  X,
+} from "lucide-react";
+
 import { createTenant } from "../../../services/tenantService";
 import { getUnitsByProperty } from "../../../services/unitService";
 import api from "../../../services/api";
 import "./CreateTenant.css";
 
+const INITIAL_FORM_DATA = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  password: "",
+  phone: "",
+  gender: "",
+  occupation: "",
+  companyName: "",
+  emergencyContact: "",
+  aadhaarNumber: "",
+  permanentAddress: "",
+  propertyId: "",
+  unitId: "",
+  moveInDate: "",
+};
+
+const getListFromResponse = (response) => {
+  const data = response?.data ?? response;
+
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.content)) return data.content;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.data?.content)) return data.data.content;
+
+  return [];
+};
+
+const getErrorMessage = (error, fallback) =>
+  error?.response?.data?.message ||
+  error?.response?.data?.error ||
+  error?.message ||
+  fallback;
+
+const FormField = ({
+  id,
+  label,
+  required = false,
+  hint,
+  children,
+  className = "",
+}) => (
+  <div className={`tenant-form-group ${className}`}>
+    <label htmlFor={id}>
+      {label}
+      {required && <span className="required-mark"> *</span>}
+    </label>
+
+    {children}
+
+    {hint && <small className="tenant-field-hint">{hint}</small>}
+  </div>
+);
+
 const CreateTenant = () => {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
-    const [properties, setProperties] = useState([]);
-    const [units, setUnits] = useState([]);
+  const unitRequestRef = useRef(0);
+  const submittingRef = useRef(false);
 
-    const [loadingProperties, setLoadingProperties] = useState(true);
-    const [loadingUnits, setLoadingUnits] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
+  const [properties, setProperties] = useState([]);
+  const [units, setUnits] = useState([]);
 
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+  const [loadingProperties, setLoadingProperties] = useState(true);
+  const [loadingUnits, setLoadingUnits] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-    const [formData, setFormData] = useState({
-        firstName: "",
-        lastName: "",
-        email: "",
-        password: "",
-        phone: "",
-        gender: "",
-        occupation: "",
-        companyName: "",
-        emergencyContact: "",
-        aadhaarNumber: "",
-        permanentAddress: "",
-        propertyId: "",
-        unitId: "",
-        moveInDate: "",
-    });
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
 
-    useEffect(() => {
-        loadProperties();
-    }, []);
+  const loadProperties = useCallback(async () => {
+    try {
+      setLoadingProperties(true);
+      setError("");
 
-    // Load properties belonging to the logged-in owner.
-    const loadProperties = async () => {
-        try {
-            setLoadingProperties(true);
-            setError("");
+      const response = await api.get("/properties?page=0&size=100");
+      const propertyList = getListFromResponse(response);
 
-            const response = await api.get(
-                "/properties?page=0&size=100"
-            );
+      // Preserve the existing rule: only AVAILABLE properties can be assigned.
+      setProperties(
+        propertyList.filter(
+          (property) => property.status === "AVAILABLE",
+        ),
+      );
+    } catch (err) {
+      console.error("Failed to load properties:", err);
+      setError(
+        getErrorMessage(err, "Failed to load properties. Please try again."),
+      );
+    } finally {
+      setLoadingProperties(false);
+    }
+  }, []);
 
-            const data = response?.data;
-            let list = [];
+  useEffect(() => {
+    loadProperties();
 
-            if (Array.isArray(data)) {
-                list = data;
-            } else if (Array.isArray(data?.content)) {
-                list = data.content;
-            } else if (Array.isArray(data?.data)) {
-                list = data.data;
-            } else if (Array.isArray(data?.data?.content)) {
-                list = data.data.content;
-            }
-
-            const availableProperties = list.filter(
-                (property) => property.status === "AVAILABLE"
-            );
-
-            setProperties(availableProperties);
-        } catch (err) {
-            console.error("Failed to load properties:", err);
-
-            setError(
-                err.response?.data?.message ||
-                "Failed to load properties."
-            );
-        } finally {
-            setLoadingProperties(false);
-        }
+    return () => {
+      // Invalidate any pending unit request when the page unmounts.
+      unitRequestRef.current += 1;
     };
+  }, [loadProperties]);
 
-    // Handle ordinary form fields.
-    const handleChange = (e) => {
-        const { name, value } = e.target;
+  const handleChange = useCallback((event) => {
+    const { name, value } = event.target;
 
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
 
+    setError("");
+    setSuccess("");
+  }, []);
+
+  const handlePropertyChange = useCallback(async (event) => {
+    const propertyId = event.target.value;
+    const requestId = ++unitRequestRef.current;
+
+    setFormData((previous) => ({
+      ...previous,
+      propertyId,
+      unitId: "",
+    }));
+
+    setUnits([]);
+    setError("");
+    setSuccess("");
+
+    if (!propertyId) {
+      setLoadingUnits(false);
+      return;
+    }
+
+    try {
+      setLoadingUnits(true);
+
+      const response = await getUnitsByProperty(propertyId);
+
+      // Ignore an older response if the user selected another property.
+      if (requestId !== unitRequestRef.current) return;
+
+      const unitList = getListFromResponse(response);
+
+      // Preserve the existing rule: only AVAILABLE units can be assigned.
+      const availableUnits = unitList.filter(
+        (unit) => unit.status === "AVAILABLE",
+      );
+
+      setUnits(availableUnits);
+
+      if (availableUnits.length === 0) {
+        setError("No available units were found for this property.");
+      }
+    } catch (err) {
+      if (requestId !== unitRequestRef.current) return;
+
+      console.error("Failed to load units:", err);
+      setUnits([]);
+
+      setError(
+        getErrorMessage(
+          err,
+          "Failed to load units for the selected property.",
+        ),
+      );
+    } finally {
+      if (requestId === unitRequestRef.current) {
+        setLoadingUnits(false);
+      }
+    }
+  }, []);
+
+  const validateForm = useCallback(() => {
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      phone,
+      emergencyContact,
+      propertyId,
+      unitId,
+      moveInDate,
+      aadhaarNumber,
+    } = formData;
+
+    if (!firstName.trim()) return "First name is required.";
+    if (!lastName.trim()) return "Last name is required.";
+    if (!email.trim()) return "Email is required.";
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return "Please enter a valid email address.";
+    }
+
+    if (!password) return "Password is required.";
+    if (!phone.trim()) return "Phone number is required.";
+    if (!emergencyContact.trim()) return "Emergency contact is required.";
+
+    if (!/^[0-9]{10}$/.test(emergencyContact.trim())) {
+      return "Emergency contact must contain exactly 10 digits.";
+    }
+
+    if (!propertyId) return "Please select a property.";
+    if (!unitId) return "Please select an available unit.";
+    if (!moveInDate) return "Move-in date is required.";
+
+    if (
+      aadhaarNumber.trim() &&
+      !/^[0-9]{12}$/.test(aadhaarNumber.trim())
+    ) {
+      return "Aadhaar number must contain exactly 12 digits.";
+    }
+
+    return "";
+  }, [formData]);
+
+  const handleSubmit = useCallback(
+    async (event) => {
+      event.preventDefault();
+
+      if (submittingRef.current) return;
+
+      const validationError = validateForm();
+
+      if (validationError) {
+        setError(validationError);
+        setSuccess("");
+        return;
+      }
+
+      submittingRef.current = true;
+
+      try {
+        setSubmitting(true);
         setError("");
         setSuccess("");
-    };
 
-    // Load available units whenever the selected property changes.
-    const handlePropertyChange = async (e) => {
-        const propertyId = e.target.value;
+        const payload = {
+          ...formData,
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          emergencyContact: formData.emergencyContact.trim(),
+          aadhaarNumber: formData.aadhaarNumber.trim(),
+          propertyId: Number(formData.propertyId),
+          unitId: Number(formData.unitId),
+        };
 
-        setFormData((prev) => ({
-            ...prev,
-            propertyId,
-            unitId: "",
-        }));
+        await createTenant(payload);
 
-        setUnits([]);
-        setError("");
-        setSuccess("");
+        setSuccess("Tenant created successfully.");
 
-        if (!propertyId) {
-            return;
-        }
+        navigate("/tenants", {
+          replace: true,
+          state: { successMessage: "Tenant created successfully." },
+        });
+      } catch (err) {
+        console.error("Failed to create tenant:", err);
 
-        try {
-            setLoadingUnits(true);
+        setError(
+          getErrorMessage(err, "Failed to create tenant. Please try again."),
+        );
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [formData, navigate, validateForm],
+  );
 
-            const response = await getUnitsByProperty(propertyId);
+  const handleCancel = useCallback(() => {
+    if (!submitting) {
+      navigate("/tenants");
+    }
+  }, [navigate, submitting]);
 
-            // Support either a direct array or a paginated/API wrapper.
-            const data = response?.data ?? response;
-            let unitList = [];
+  const selectedProperty = properties.find(
+    (property) => String(property.id) === String(formData.propertyId),
+  );
 
-            if (Array.isArray(data)) {
-                unitList = data;
-            } else if (Array.isArray(data?.content)) {
-                unitList = data.content;
-            } else if (Array.isArray(data?.data)) {
-                unitList = data.data;
-            } else if (Array.isArray(data?.data?.content)) {
-                unitList = data.data.content;
-            }
+  const selectedUnit = units.find(
+    (unit) => String(unit.id) === String(formData.unitId),
+  );
 
-            const availableUnits = unitList.filter(
-                (unit) => unit.status === "AVAILABLE"
-            );
+  const canSubmit =
+    !submitting &&
+    !loadingProperties &&
+    !loadingUnits &&
+    properties.length > 0 &&
+    units.length > 0;
 
-            setUnits(availableUnits);
+  return (
+    <div className="create-tenant-page">
+      <div className="create-tenant-container">
+        <header className="create-tenant-header">
+          <button
+            type="button"
+            className="tenant-back-btn"
+            onClick={handleCancel}
+            disabled={submitting}
+          >
+            <ArrowLeft size={17} />
+            <span>Back to Tenants</span>
+          </button>
 
-            if (availableUnits.length === 0) {
-                setError(
-                    "No available units were found for this property."
-                );
-            }
-        } catch (err) {
-            console.error("Failed to load units:", err);
-
-            setUnits([]);
-
-            setError(
-                err.response?.data?.message ||
-                "Failed to load units for the selected property."
-            );
-        } finally {
-            setLoadingUnits(false);
-        }
-    };
-
-    // Validate required fields before sending the request.
-    const validateForm = () => {
-        if (!formData.firstName.trim()) {
-            return "First name is required.";
-        }
-
-        if (!formData.lastName.trim()) {
-            return "Last name is required.";
-        }
-
-        if (!formData.email.trim()) {
-            return "Email is required.";
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-            return "Please enter a valid email address.";
-        }
-
-        if (!formData.password) {
-            return "Password is required.";
-        }
-
-        if (!formData.phone.trim()) {
-            return "Phone number is required.";
-        }
-
-        if (!formData.emergencyContact.trim()) {
-            return "Emergency contact is required.";
-        }
-
-        if (!/^[0-9]{10}$/.test(formData.emergencyContact.trim())) {
-            return "Emergency contact must contain exactly 10 digits.";
-        }
-
-        if (!formData.propertyId) {
-            return "Please select a property.";
-        }
-
-        if (!formData.unitId) {
-            return "Please select an available unit.";
-        }
-
-        if (!formData.moveInDate) {
-            return "Move-in date is required.";
-        }
-
-        if (
-            formData.aadhaarNumber &&
-            !/^[0-9]{12}$/.test(formData.aadhaarNumber.trim())
-        ) {
-            return "Aadhaar number must contain exactly 12 digits.";
-        }
-
-        return "";
-    };
-
-    // Create the tenant and assign the selected property and unit.
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        const validationError = validateForm();
-
-        if (validationError) {
-            setError(validationError);
-            setSuccess("");
-            return;
-        }
-
-        try {
-            setSubmitting(true);
-            setError("");
-            setSuccess("");
-
-            const payload = {
-                ...formData,
-                firstName: formData.firstName.trim(),
-                lastName: formData.lastName.trim(),
-                email: formData.email.trim(),
-                phone: formData.phone.trim(),
-                emergencyContact: formData.emergencyContact.trim(),
-                aadhaarNumber: formData.aadhaarNumber.trim(),
-                propertyId: Number(formData.propertyId),
-                unitId: Number(formData.unitId),
-            };
-
-            await createTenant(payload);
-
-            setSuccess("Tenant created successfully.");
-
-            setTimeout(() => {
-                navigate("/tenants");
-            }, 800);
-        } catch (err) {
-            console.error("Failed to create tenant:", err);
-
-            setError(
-                err.response?.data?.message ||
-                err.response?.data?.error ||
-                "Failed to create tenant."
-            );
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    return (
-        <div className="create-tenant-page">
-            <div className="create-tenant-header">
-                <div>
-                    <button
-                        type="button"
-                        className="tenant-back-btn"
-                        onClick={() => navigate("/tenants")}
-                    >
-                        ← Back to Tenants
-                    </button>
-
-                    <h1>Add Tenant</h1>
-                    <p>
-                        Create a new tenant and assign them to a property
-                        and available unit.
-                    </p>
-                </div>
+          <div className="create-tenant-title-row">
+            <div className="create-tenant-title-icon">
+              <UserPlus size={24} />
             </div>
 
-            {error && (
-                <div className="tenant-form-error" role="alert">
-                    {error}
-                </div>
-            )}
+            <div className="create-tenant-title-content">
+              <span className="create-tenant-eyebrow">
+                TENANT MANAGEMENT
+              </span>
+              <h1>Add New Tenant</h1>
+              <p>
+                Create a tenant profile and assign a property and available
+                unit.
+              </p>
+            </div>
+          </div>
+        </header>
 
-            {success && (
-                <div className="tenant-form-success" role="status">
-                    {success}
-                </div>
-            )}
+        {error && (
+          <div className="tenant-form-message tenant-form-error" role="alert">
+            <AlertCircle size={19} />
+            <span>{error}</span>
 
-            <form
-                className="create-tenant-form"
-                onSubmit={handleSubmit}
+            <button
+              type="button"
+              className="tenant-message-close"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
             >
-                {/* Personal Information */}
-                <section className="tenant-form-section">
-                    <div className="tenant-section-heading">
-                        <h2>Personal Information</h2>
-                        <p>Basic information about the tenant.</p>
-                    </div>
+              <X size={17} />
+            </button>
+          </div>
+        )}
 
-                    <div className="tenant-form-grid">
-                        <div className="tenant-form-group">
-                            <label>
-                                First Name <span>*</span>
-                            </label>
+        {success && (
+          <div
+            className="tenant-form-message tenant-form-success"
+            role="status"
+          >
+            <CheckCircle2 size={19} />
+            <span>{success}</span>
+          </div>
+        )}
 
-                            <input
-                                type="text"
-                                name="firstName"
-                                value={formData.firstName}
-                                onChange={handleChange}
-                                placeholder="Enter first name"
-                                required
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Last Name <span>*</span>
-                            </label>
-
-                            <input
-                                type="text"
-                                name="lastName"
-                                value={formData.lastName}
-                                onChange={handleChange}
-                                placeholder="Enter last name"
-                                required
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>Gender</label>
-
-                            <select
-                                name="gender"
-                                value={formData.gender}
-                                onChange={handleChange}
-                            >
-                                <option value="">Select gender</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                    </div>
-                </section>
-
-                {/* Contact Information */}
-                <section className="tenant-form-section">
-                    <div className="tenant-section-heading">
-                        <h2>Contact Information</h2>
-                        <p>Tenant contact details.</p>
-                    </div>
-
-                    <div className="tenant-form-grid">
-                        <div className="tenant-form-group">
-                            <label>
-                                Email <span>*</span>
-                            </label>
-
-                            <input
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                placeholder="tenant@example.com"
-                                required
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Password <span>*</span>
-                            </label>
-
-                            <input
-                                type="password"
-                                name="password"
-                                value={formData.password}
-                                onChange={handleChange}
-                                placeholder="Enter temporary password"
-                                required
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Phone <span>*</span>
-                            </label>
-
-                            <input
-                                type="tel"
-                                name="phone"
-                                value={formData.phone}
-                                onChange={handleChange}
-                                placeholder="Enter phone number"
-                                required
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Emergency Contact <span>*</span>
-                            </label>
-
-                            <input
-                                type="tel"
-                                name="emergencyContact"
-                                value={formData.emergencyContact}
-                                onChange={handleChange}
-                                placeholder="Enter 10-digit emergency contact"
-                                maxLength={10}
-                                inputMode="numeric"
-                                pattern="[0-9]{10}"
-                                required
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* Employment Information */}
-                <section className="tenant-form-section">
-                    <div className="tenant-section-heading">
-                        <h2>Employment Information</h2>
-                        <p>Tenant occupation and company details.</p>
-                    </div>
-
-                    <div className="tenant-form-grid">
-                        <div className="tenant-form-group">
-                            <label>Occupation</label>
-
-                            <input
-                                type="text"
-                                name="occupation"
-                                value={formData.occupation}
-                                onChange={handleChange}
-                                placeholder="e.g. Software Engineer"
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>Company Name</label>
-
-                            <input
-                                type="text"
-                                name="companyName"
-                                value={formData.companyName}
-                                onChange={handleChange}
-                                placeholder="Company name"
-                            />
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>Aadhaar Number</label>
-
-                            <input
-                                type="text"
-                                name="aadhaarNumber"
-                                value={formData.aadhaarNumber}
-                                onChange={handleChange}
-                                placeholder="Enter 12-digit Aadhaar number"
-                                maxLength={12}
-                                inputMode="numeric"
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* Property and Unit Assignment */}
-                <section className="tenant-form-section">
-                    <div className="tenant-section-heading">
-                        <h2>Property Assignment</h2>
-                        <p>
-                            Select the property and an available unit
-                            for the tenant.
-                        </p>
-                    </div>
-
-                    <div className="tenant-form-grid">
-                        <div className="tenant-form-group">
-                            <label>
-                                Property <span>*</span>
-                            </label>
-
-                            <select
-                                name="propertyId"
-                                value={formData.propertyId}
-                                onChange={handlePropertyChange}
-                                disabled={loadingProperties}
-                                required
-                            >
-                                <option value="">
-                                    {loadingProperties
-                                        ? "Loading properties..."
-                                        : properties.length === 0
-                                            ? "No available properties"
-                                            : "Select property"}
-                                </option>
-
-                                {properties.map((property) => (
-                                    <option
-                                        key={property.id}
-                                        value={property.id}
-                                    >
-                                        {property.propertyName ||
-                                            property.name ||
-                                            `Property #${property.id}`}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Unit <span>*</span>
-                            </label>
-
-                            <select
-                                name="unitId"
-                                value={formData.unitId}
-                                onChange={handleChange}
-                                disabled={
-                                    !formData.propertyId ||
-                                    loadingUnits ||
-                                    units.length === 0
-                                }
-                                required
-                            >
-                                <option value="">
-                                    {!formData.propertyId
-                                        ? "Select a property first"
-                                        : loadingUnits
-                                            ? "Loading units..."
-                                            : units.length === 0
-                                                ? "No available units"
-                                                : "Select unit"}
-                                </option>
-
-                                {units.map((unit) => (
-                                    <option
-                                        key={unit.id}
-                                        value={unit.id}
-                                    >
-                                        {unit.unitNumber
-                                            ? `Unit ${unit.unitNumber}`
-                                            : `Unit #${unit.id}`}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="tenant-form-group">
-                            <label>
-                                Move-in Date <span>*</span>
-                            </label>
-
-                            <input
-                                type="date"
-                                name="moveInDate"
-                                value={formData.moveInDate}
-                                onChange={handleChange}
-                                required
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* Permanent Address */}
-                <section className="tenant-form-section">
-                    <div className="tenant-section-heading">
-                        <h2>Address</h2>
-                        <p>Tenant's permanent address.</p>
-                    </div>
-
-                    <div className="tenant-form-group">
-                        <label>Permanent Address</label>
-
-                        <textarea
-                            name="permanentAddress"
-                            value={formData.permanentAddress}
-                            onChange={handleChange}
-                            placeholder="Enter permanent address"
-                            rows={4}
-                        />
-                    </div>
-                </section>
-
-                {/* Form Actions */}
-                <div className="tenant-form-actions">
-                    <button
-                        type="button"
-                        className="tenant-cancel-btn"
-                        onClick={() => navigate("/tenants")}
-                        disabled={submitting}
-                    >
-                        Cancel
-                    </button>
-
-                    <button
-                        type="submit"
-                        className="tenant-submit-btn"
-                        disabled={submitting || loadingUnits}
-                    >
-                        {submitting
-                            ? "Creating Tenant..."
-                            : "Create Tenant"}
-                    </button>
+        <form className="create-tenant-form" onSubmit={handleSubmit}>
+          <div className="create-tenant-layout">
+            <div className="create-tenant-main">
+              <section className="tenant-form-section">
+                <div className="tenant-section-heading">
+                  <div className="tenant-section-icon">
+                    <User size={19} />
+                  </div>
+                  <div>
+                    <h2>Personal Information</h2>
+                    <p>Basic information about the tenant.</p>
+                  </div>
                 </div>
-            </form>
-        </div>
-    );
+
+                <div className="tenant-form-grid">
+                  <FormField id="firstName" label="First Name" required>
+                    <input
+                      id="firstName"
+                      type="text"
+                      name="firstName"
+                      value={formData.firstName}
+                      onChange={handleChange}
+                      placeholder="Enter first name"
+                      autoComplete="given-name"
+                      maxLength={100}
+                      required
+                    />
+                  </FormField>
+
+                  <FormField id="lastName" label="Last Name" required>
+                    <input
+                      id="lastName"
+                      type="text"
+                      name="lastName"
+                      value={formData.lastName}
+                      onChange={handleChange}
+                      placeholder="Enter last name"
+                      autoComplete="family-name"
+                      maxLength={100}
+                      required
+                    />
+                  </FormField>
+
+                  <FormField id="gender" label="Gender">
+                    <select
+                      id="gender"
+                      name="gender"
+                      value={formData.gender}
+                      onChange={handleChange}
+                    >
+                      <option value="">Select gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </FormField>
+                </div>
+              </section>
+
+              <section className="tenant-form-section">
+                <div className="tenant-section-heading">
+                  <div className="tenant-section-icon">
+                    <Contact size={19} />
+                  </div>
+                  <div>
+                    <h2>Contact Information</h2>
+                    <p>Contact details and account credentials.</p>
+                  </div>
+                </div>
+
+                <div className="tenant-form-grid">
+                  <FormField id="email" label="Email Address" required>
+                    <input
+                      id="email"
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="tenant@example.com"
+                      autoComplete="email"
+                      maxLength={150}
+                      required
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="password"
+                    label="Temporary Password"
+                    required
+                    hint="Share the login credentials securely with the tenant."
+                  >
+                    <input
+                      id="password"
+                      type="password"
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      placeholder="Enter temporary password"
+                      autoComplete="new-password"
+                      required
+                    />
+                  </FormField>
+
+                  <FormField id="phone" label="Phone Number" required>
+                    <input
+                      id="phone"
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="Enter phone number"
+                      autoComplete="tel"
+                      maxLength={15}
+                      required
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="emergencyContact"
+                    label="Emergency Contact"
+                    required
+                    hint="Enter a 10-digit contact number."
+                  >
+                    <input
+                      id="emergencyContact"
+                      type="tel"
+                      name="emergencyContact"
+                      value={formData.emergencyContact}
+                      onChange={handleChange}
+                      placeholder="10-digit contact number"
+                      maxLength={10}
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      required
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              <section className="tenant-form-section">
+                <div className="tenant-section-heading">
+                  <div className="tenant-section-icon">
+                    <BriefcaseBusiness size={19} />
+                  </div>
+                  <div>
+                    <h2>Employment & Identification</h2>
+                    <p>Optional employment and identity information.</p>
+                  </div>
+                </div>
+
+                <div className="tenant-form-grid">
+                  <FormField id="occupation" label="Occupation">
+                    <input
+                      id="occupation"
+                      type="text"
+                      name="occupation"
+                      value={formData.occupation}
+                      onChange={handleChange}
+                      placeholder="e.g. Software Engineer"
+                      maxLength={100}
+                    />
+                  </FormField>
+
+                  <FormField id="companyName" label="Company Name">
+                    <input
+                      id="companyName"
+                      type="text"
+                      name="companyName"
+                      value={formData.companyName}
+                      onChange={handleChange}
+                      placeholder="Enter company name"
+                      maxLength={150}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="aadhaarNumber"
+                    label="Aadhaar Number"
+                    hint="Optional. Enter 12 digits if provided."
+                  >
+                    <input
+                      id="aadhaarNumber"
+                      type="text"
+                      name="aadhaarNumber"
+                      value={formData.aadhaarNumber}
+                      onChange={handleChange}
+                      placeholder="12-digit Aadhaar number"
+                      maxLength={12}
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              <section className="tenant-form-section tenant-assignment-section">
+                <div className="tenant-section-heading">
+                  <div className="tenant-section-icon">
+                    <Building2 size={19} />
+                  </div>
+                  <div>
+                    <h2>Property Assignment</h2>
+                    <p>
+                      Select the property and available unit for this tenant.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="tenant-form-grid">
+                  <FormField id="propertyId" label="Property" required>
+                    <select
+                      id="propertyId"
+                      name="propertyId"
+                      value={formData.propertyId}
+                      onChange={handlePropertyChange}
+                      disabled={loadingProperties || submitting}
+                      required
+                    >
+                      <option value="">
+                        {loadingProperties
+                          ? "Loading properties..."
+                          : properties.length === 0
+                            ? "No available properties"
+                            : "Select property"}
+                      </option>
+
+                      {properties.map((property) => (
+                        <option key={property.id} value={property.id}>
+                          {property.propertyName ||
+                            property.name ||
+                            `Property #${property.id}`}
+                        </option>
+                      ))}
+                    </select>
+
+                    {loadingProperties && (
+                      <small className="tenant-field-hint tenant-loading-hint">
+                        <Loader2 size={13} className="tenant-spinner" />
+                        Loading your properties...
+                      </small>
+                    )}
+                  </FormField>
+
+                  <FormField id="unitId" label="Available Unit" required>
+                    <select
+                      id="unitId"
+                      name="unitId"
+                      value={formData.unitId}
+                      onChange={handleChange}
+                      disabled={
+                        !formData.propertyId ||
+                        loadingUnits ||
+                        units.length === 0 ||
+                        submitting
+                      }
+                      required
+                    >
+                      <option value="">
+                        {!formData.propertyId
+                          ? "Select a property first"
+                          : loadingUnits
+                            ? "Loading units..."
+                            : units.length === 0
+                              ? "No available units"
+                              : "Select available unit"}
+                      </option>
+
+                      {units.map((unit) => (
+                        <option key={unit.id} value={unit.id}>
+                          {unit.unitNumber
+                            ? `Unit ${unit.unitNumber}`
+                            : `Unit #${unit.id}`}
+                        </option>
+                      ))}
+                    </select>
+
+                    {loadingUnits && (
+                      <small className="tenant-field-hint tenant-loading-hint">
+                        <Loader2 size={13} className="tenant-spinner" />
+                        Fetching available units...
+                      </small>
+                    )}
+                  </FormField>
+
+                  <FormField id="moveInDate" label="Move-in Date" required>
+                    <input
+                      id="moveInDate"
+                      type="date"
+                      name="moveInDate"
+                      value={formData.moveInDate}
+                      onChange={handleChange}
+                      required
+                    />
+                  </FormField>
+                </div>
+
+                {selectedProperty && selectedUnit && (
+                  <div className="tenant-assignment-summary">
+                    <div className="tenant-assignment-summary-icon">
+                      <CheckCircle2 size={19} />
+                    </div>
+                    <div>
+                      <strong>Assignment selected</strong>
+                      <span>
+                        {selectedProperty.propertyName ||
+                          selectedProperty.name ||
+                          "Property"}{" "}
+                        ·{" "}
+                        {selectedUnit.unitNumber
+                          ? `Unit ${selectedUnit.unitNumber}`
+                          : `Unit #${selectedUnit.id}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <section className="tenant-form-section">
+                <div className="tenant-section-heading">
+                  <div className="tenant-section-icon">
+                    <MapPin size={19} />
+                  </div>
+                  <div>
+                    <h2>Permanent Address</h2>
+                    <p>Optional residential address of the tenant.</p>
+                  </div>
+                </div>
+
+                <FormField id="permanentAddress" label="Address">
+                  <textarea
+                    id="permanentAddress"
+                    name="permanentAddress"
+                    value={formData.permanentAddress}
+                    onChange={handleChange}
+                    placeholder="Enter house number, street, area, city and postal code..."
+                    rows={4}
+                    maxLength={1000}
+                  />
+                </FormField>
+              </section>
+            </div>
+
+            <aside className="create-tenant-sidebar">
+              <div className="tenant-sidebar-card">
+                <div className="tenant-sidebar-icon">
+                  <IdCard size={21} />
+                </div>
+
+                <h3>Tenant Registration</h3>
+                <p>
+                  Complete the required information to create a tenant
+                  account and assign an available unit.
+                </p>
+
+                <div className="tenant-sidebar-divider" />
+
+                <div className="tenant-sidebar-point">
+                  <CheckCircle2 size={16} />
+                  <span>Personal and contact details</span>
+                </div>
+
+                <div className="tenant-sidebar-point">
+                  <CheckCircle2 size={16} />
+                  <span>Property and unit assignment</span>
+                </div>
+
+                <div className="tenant-sidebar-point">
+                  <CheckCircle2 size={16} />
+                  <span>Move-in date information</span>
+                </div>
+              </div>
+
+              <div className="tenant-sidebar-note">
+                <LockKeyhole size={17} />
+                <div>
+                  <strong>Keep information secure</strong>
+                  <p>
+                    Handle tenant credentials and identity details
+                    responsibly.
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <div className="tenant-form-actions">
+            <div className="tenant-form-action-note">
+              <span className="required-mark">*</span>
+              Required fields
+            </div>
+
+            <div className="tenant-form-action-buttons">
+              <button
+                type="button"
+                className="tenant-cancel-btn"
+                onClick={handleCancel}
+                disabled={submitting}
+              >
+                <X size={16} />
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="tenant-submit-btn"
+                disabled={!canSubmit}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={17} className="tenant-spinner" />
+                    Creating Tenant...
+                  </>
+                ) : (
+                  <>
+                    <Save size={17} />
+                    Create Tenant
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 };
 
 export default CreateTenant;

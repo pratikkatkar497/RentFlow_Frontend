@@ -35,8 +35,8 @@ export const markPaymentAsPaid = async (id, paymentData) => {
     return response.data;
 };
 
-export const getMyPayments = async () => {
-    const response = await api.get("/payments/my");
+export const getMyPayments = async (config = {}) => {
+    const response = await api.get("/payments/my", config);
     return response.data;
 };
 

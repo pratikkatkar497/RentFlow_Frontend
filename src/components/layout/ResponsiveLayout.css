@@ -1,0 +1,77 @@
+
+/* Mobile navigation drawer and page-level overflow protection. */
+
+.sidebar-backdrop {
+    display: none;
+}
+
+.app-shell,
+.app-main,
+.app-content,
+.dashboard-page,
+.tenant-dashboard,
+.admin-dashboard-page {
+    min-width: 0;
+}
+
+.dashboard-page,
+.tenant-dashboard,
+.admin-dashboard-page {
+    width: 100%;
+    max-width: 100%;
+}
+
+.dashboard-page img,
+.tenant-dashboard img,
+.admin-dashboard-page img {
+    max-width: 100%;
+    height: auto;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        display: flex !important;
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(var(--sidebar-width), 86vw);
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
+        z-index: 110;
+        transform: translateX(-105%);
+        visibility: hidden;
+        transition:
+            transform 0.24s ease,
+            visibility 0.24s ease;
+        box-shadow: 12px 0 32px rgba(15, 23, 42, 0.14);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .sidebar.sidebar-open {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 109;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: rgba(15, 23, 42, 0.48);
+        cursor: pointer;
+    }
+}
+
+body.mobile-menu-open {
+    overflow: hidden;
+    touch-action: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none !important;
+    }
+}

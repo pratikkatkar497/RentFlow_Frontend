@@ -1,5 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { Bell, Check, Loader2, RefreshCw } from "lucide-react";
+
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
+import {
+    Bell,
+    Check,
+    Loader2,
+    Menu,
+    RefreshCw,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -9,7 +21,58 @@ import {
 } from "../../services/notificationService";
 import "./Header.css";
 
-const Header = () => {
+/* =================================
+   API Response Helpers
+================================= */
+
+const extractData = (response) => {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.data)) return response.data;
+    if (Array.isArray(response?.result)) return response.result;
+
+    return [];
+};
+
+const extractCount = (response) => {
+    if (typeof response === "number") return response;
+    if (typeof response?.data === "number") return response.data;
+    if (typeof response?.result === "number") return response.result;
+
+    return 0;
+};
+
+/* =================================
+   Notification Helpers
+================================= */
+
+const getNotificationTitle = (notification) =>
+    notification?.title ||
+    notification?.type?.replaceAll("_", " ") ||
+    "Notification";
+
+const getNotificationMessage = (notification) =>
+    notification?.message || "You have a new notification.";
+
+const formatDate = (date) => {
+    if (!date) return "";
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "";
+
+    return parsedDate.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
+/* =================================
+   Header Component
+================================= */
+
+const Header = ({ onMenuClick = () => {} }) => {
     const { user } = useAuth();
     const navigate = useNavigate();
 
@@ -21,58 +84,11 @@ const Header = () => {
 
     const notificationRef = useRef(null);
 
-    /*
-     * Extract API data safely.
-     *
-     * Supports responses such as:
-     * {
-     *   success: true,
-     *   data: [...]
-     * }
-     *
-     * or:
-     * {
-     *   data: [...]
-     * }
-     *
-     * or direct arrays.
-     */
-    const extractData = (response) => {
-        if (Array.isArray(response)) {
-            return response;
-        }
+    /* =================================
+       Load Unread Count
+    ================================= */
 
-        if (Array.isArray(response?.data)) {
-            return response.data;
-        }
-
-        if (Array.isArray(response?.result)) {
-            return response.result;
-        }
-
-        return [];
-    };
-
-    const extractCount = (response) => {
-        if (typeof response === "number") {
-            return response;
-        }
-
-        if (typeof response?.data === "number") {
-            return response.data;
-        }
-
-        if (typeof response?.result === "number") {
-            return response.result;
-        }
-
-        return 0;
-    };
-
-    /*
-     * Load unread notification count.
-     */
-    const loadUnreadCount = async () => {
+    const loadUnreadCount = useCallback(async () => {
         try {
             const response = await getUnreadCount();
             setUnreadCount(extractCount(response));
@@ -82,17 +98,17 @@ const Header = () => {
                 error
             );
         }
-    };
+    }, []);
 
-    /*
-     * Load unread notifications for dropdown.
-     */
-    const loadUnreadNotifications = async () => {
+    /* =================================
+       Load Unread Notifications
+    ================================= */
+
+    const loadUnreadNotifications = useCallback(async () => {
         try {
             setLoading(true);
 
             const response = await getUnreadNotifications();
-
             const data = extractData(response);
 
             setNotifications(data.slice(0, 5));
@@ -106,48 +122,51 @@ const Header = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    /*
-     * Initial unread count.
-     */
-    useEffect(() => {
-        if (user) {
-            loadUnreadCount();
-        }
-    }, [user]);
+    /* =================================
+       Initial Unread Count
+    ================================= */
 
-    /*
-     * Refresh count periodically.
-     *
-     * This allows the header to detect notifications generated
-     * by lease/payment/maintenance operations without requiring
-     * the user to refresh the browser.
-     */
     useEffect(() => {
         if (!user) {
+            setUnreadCount(0);
+            setNotifications([]);
             return;
         }
 
-        const interval = setInterval(() => {
+        loadUnreadCount();
+    }, [user, loadUnreadCount]);
+
+    /* =================================
+       Automatic Count Refresh
+       Every 30 Seconds
+    ================================= */
+
+    useEffect(() => {
+        if (!user) return undefined;
+
+        const intervalId = setInterval(() => {
             loadUnreadCount();
         }, 30000);
 
-        return () => clearInterval(interval);
-    }, [user]);
+        return () => clearInterval(intervalId);
+    }, [user, loadUnreadCount]);
 
-    /*
-     * Load notifications when dropdown opens.
-     */
+    /* =================================
+       Load Dropdown Notifications
+    ================================= */
+
     useEffect(() => {
         if (isOpen) {
             loadUnreadNotifications();
         }
-    }, [isOpen]);
+    }, [isOpen, loadUnreadNotifications]);
 
-    /*
-     * Close dropdown when clicking outside.
-     */
+    /* =================================
+       Close Dropdown Outside Click
+    ================================= */
+
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (
@@ -158,10 +177,7 @@ const Header = () => {
             }
         };
 
-        document.addEventListener(
-            "mousedown",
-            handleClickOutside
-        );
+        document.addEventListener("mousedown", handleClickOutside);
 
         return () => {
             document.removeEventListener(
@@ -171,11 +187,32 @@ const Header = () => {
         };
     }, []);
 
-    /*
-     * Mark one notification as read.
-     */
+    /* =================================
+       Close Dropdown With Escape
+    ================================= */
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const handleEscape = (event) => {
+            if (event.key === "Escape") {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleEscape);
+
+        return () => {
+            document.removeEventListener("keydown", handleEscape);
+        };
+    }, [isOpen]);
+
+    /* =================================
+       Mark Notification As Read
+    ================================= */
+
     const handleMarkAsRead = async (notification) => {
-        if (!notification?.id) {
+        if (!notification?.id || actionLoading !== null) {
             return;
         }
 
@@ -203,70 +240,48 @@ const Header = () => {
         }
     };
 
-    /*
-     * Navigate to full notification page.
-     */
+    /* =================================
+       View All Notifications
+    ================================= */
+
     const handleViewAll = () => {
-    setIsOpen(false);
+        setIsOpen(false);
 
-    if (user?.role === "TENANT") {
-        navigate("/tenant/notifications");
-    } else {
-        navigate("/notifications");
-    }
-};
-
-    /*
-     * Notification title fallback.
-     */
-    const getNotificationTitle = (notification) => {
-        return (
-            notification?.title ||
-            notification?.type?.replaceAll("_", " ") ||
-            "Notification"
+        navigate(
+            user?.role === "TENANT"
+                ? "/tenant/notifications"
+                : "/notifications"
         );
     };
 
-    /*
-     * Notification message fallback.
-     */
-    const getNotificationMessage = (notification) => {
-        return (
-            notification?.message ||
-            "You have a new notification."
-        );
-    };
-
-    /*
-     * Format notification date.
-     */
-    const formatDate = (date) => {
-        if (!date) {
-            return "";
-        }
-
-        try {
-            return new Date(date).toLocaleString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-            });
-        } catch {
-            return "";
-        }
-    };
+    /* =================================
+       Render
+    ================================= */
 
     return (
         <header className="app-header">
 
+            {/* Left Section */}
             <div className="header-left">
+
+                <button
+                    type="button"
+                    className="mobile-menu-button"
+                    onClick={onMenuClick}
+                    aria-label="Toggle navigation menu"
+                    title="Toggle navigation"
+                >
+                    <Menu size={21} />
+                </button>
+
                 <h2>RentFlow</h2>
+
             </div>
 
+            {/* Right Section */}
             <div className="header-right">
 
-                {/* Notification */}
+                {/* Notifications */}
                 <div
                     className="notification-wrapper"
                     ref={notificationRef}
@@ -280,8 +295,13 @@ const Header = () => {
                         onClick={() =>
                             setIsOpen((previous) => !previous)
                         }
-                        aria-label="Notifications"
+                        aria-label={`Notifications${
+                            unreadCount > 0
+                                ? `, ${unreadCount} unread`
+                                : ""
+                        }`}
                         aria-expanded={isOpen}
+                        aria-haspopup="true"
                     >
 
                         <Bell size={19} />
@@ -299,6 +319,7 @@ const Header = () => {
                     {isOpen && (
                         <div className="notification-dropdown">
 
+                            {/* Dropdown Header */}
                             <div className="notification-dropdown-header">
 
                                 <div>
@@ -314,9 +335,7 @@ const Header = () => {
                                 <button
                                     type="button"
                                     className="notification-refresh"
-                                    onClick={
-                                        loadUnreadNotifications
-                                    }
+                                    onClick={loadUnreadNotifications}
                                     disabled={loading}
                                     aria-label="Refresh notifications"
                                 >
@@ -332,6 +351,7 @@ const Header = () => {
 
                             </div>
 
+                            {/* Notification List */}
                             <div className="notification-list">
 
                                 {loading ? (
@@ -364,72 +384,67 @@ const Header = () => {
 
                                     </div>
                                 ) : (
-                                    notifications.map(
-                                        (notification) => (
-                                            <div
-                                                className="notification-item"
-                                                key={notification.id}
-                                            >
+                                    notifications.map((notification) => (
+                                        <div
+                                            className="notification-item"
+                                            key={notification.id}
+                                        >
 
-                                                <div className="notification-item-content">
+                                            <div className="notification-item-content">
 
-                                                    <div className="notification-item-title">
-                                                        {getNotificationTitle(
-                                                            notification
-                                                        )}
-                                                    </div>
-
-                                                    <div className="notification-item-message">
-                                                        {getNotificationMessage(
-                                                            notification
-                                                        )}
-                                                    </div>
-
-                                                    <div className="notification-item-date">
-                                                        {formatDate(
-                                                            notification.createdAt
-                                                        )}
-                                                    </div>
-
+                                                <div className="notification-item-title">
+                                                    {getNotificationTitle(
+                                                        notification
+                                                    )}
                                                 </div>
 
-                                                <button
-                                                    type="button"
-                                                    className="notification-read-button"
-                                                    onClick={() =>
-                                                        handleMarkAsRead(
-                                                            notification
-                                                        )
-                                                    }
-                                                    disabled={
-                                                        actionLoading ===
-                                                        notification.id
-                                                    }
-                                                    title="Mark as read"
-                                                    aria-label="Mark notification as read"
-                                                >
-
-                                                    {actionLoading ===
-                                                    notification.id ? (
-                                                        <Loader2
-                                                            size={15}
-                                                            className="spin"
-                                                        />
-                                                    ) : (
-                                                        <Check
-                                                            size={15}
-                                                        />
+                                                <div className="notification-item-message">
+                                                    {getNotificationMessage(
+                                                        notification
                                                     )}
+                                                </div>
 
-                                                </button>
+                                                <div className="notification-item-date">
+                                                    {formatDate(
+                                                        notification.createdAt
+                                                    )}
+                                                </div>
 
                                             </div>
-                                        )
-                                    )
+
+                                            <button
+                                                type="button"
+                                                className="notification-read-button"
+                                                onClick={() =>
+                                                    handleMarkAsRead(
+                                                        notification
+                                                    )
+                                                }
+                                                disabled={
+                                                    actionLoading !== null
+                                                }
+                                                title="Mark as read"
+                                                aria-label="Mark notification as read"
+                                            >
+
+                                                {actionLoading === notification.id ? (
+                                                    <Loader2
+                                                        size={15}
+                                                        className="spin"
+                                                    />
+                                                ) : (
+                                                    <Check size={15} />
+                                                )}
+
+                                            </button>
+
+                                        </div>
+                                    ))
                                 )}
 
                             </div>
 
+                            {/* Dropdown Footer */}
                             <div className="notification-dropdown-footer">
 
                                 <button
@@ -446,23 +461,21 @@ const Header = () => {
 
                 </div>
 
-                {/* User */}
+                {/* User Information */}
                 <div className="header-user">
 
                     <div className="user-avatar">
-                        {user?.email
-                            ?.charAt(0)
-                            .toUpperCase()}
+                        {user?.email?.charAt(0).toUpperCase() || "U"}
                     </div>
 
                     <div className="user-info">
 
                         <span className="user-email">
-                            {user?.email}
+                            {user?.email || "User"}
                         </span>
 
                         <span className="user-role">
-                            {user?.role}
+                            {user?.role || "USER"}
                         </span>
 
                     </div>

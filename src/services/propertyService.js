@@ -106,7 +106,7 @@ export const deleteProperty = async (id) => {
 };
 
 /** Get the current tenant's property. */
-export const getMyProperty = async () => {
-  const response = await api.get("/tenants/me/property");
+export const getMyProperty = async (config = {}) => {
+  const response = await api.get("/tenants/me/property", config);
   return unwrapResponse(response);
 };

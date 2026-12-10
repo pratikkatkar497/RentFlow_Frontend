@@ -1,229 +1,232 @@
 
-/* =========================================================
-   CREATE PAYMENT PAGE
-   ========================================================= */
-
 .create-payment-page {
     width: 100%;
-    min-height: 100%;
-    padding: 24px;
-    background: #f8fafc;
+    min-height: 100vh;
     box-sizing: border-box;
+    padding: 30px 25px 48px;
+    background: #f8fafc;
+    color: #172033;
 }
 
-/* =========================================================
-   HEADER
-   ========================================================= */
+.create-payment-container {
+    width: 100%;
+    max-width: 1050px;
+    margin: 0 auto;
+}
+
+/* Header */
 
 .create-payment-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: 24px;
+    margin-bottom: 25px;
 }
-
-.create-payment-header h1 {
-    margin: 12px 0 6px;
-    color: #0f172a;
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.create-payment-header p {
-    margin: 0;
-    color: #64748b;
-    font-size: 14px;
-}
-
-/* =========================================================
-   BACK BUTTON
-   ========================================================= */
 
 .back-payment-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-
+    gap: 8px;
+    margin-bottom: 22px;
     padding: 8px 12px;
-
     border: 1px solid #e2e8f0;
     border-radius: 8px;
-
     background: #ffffff;
     color: #475569;
-
-    font-size: 13px;
-    font-weight: 600;
-
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
-.back-payment-btn:hover {
-    background: #f1f5f9;
+.back-payment-btn:hover:not(:disabled) {
     border-color: #cbd5e1;
+    background: #f1f5f9;
     color: #0f172a;
 }
 
-/* =========================================================
-   ERROR
-   ========================================================= */
+.back-payment-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.create-payment-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.create-payment-eyebrow {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: #2563eb;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+.create-payment-header h1 {
+    margin: 0;
+    color: #172033;
+    font-size: clamp(26px, 3vw, 32px);
+    font-weight: 750;
+    letter-spacing: -0.8px;
+    line-height: 1.2;
+}
+
+.create-payment-header p {
+    max-width: 600px;
+    margin: 9px 0 0;
+    color: #718096;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.create-payment-title-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 55px;
+    height: 55px;
+    flex: 0 0 55px;
+    border: 1px solid #dbeafe;
+    border-radius: 15px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+/* Error */
 
 .create-payment-error {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-
-    margin-bottom: 20px;
-    padding: 12px 14px;
-
+    margin-bottom: 18px;
+    padding: 13px 15px;
     border: 1px solid #fecaca;
     border-radius: 10px;
-
     background: #fef2f2;
-    color: #b91c1c;
+    color: #991b1b;
+    font-size: 12px;
+    line-height: 1.55;
 }
 
-.create-payment-error span {
-    flex-shrink: 0;
-    font-size: 16px;
+.create-payment-error svg {
+    flex: 0 0 auto;
+    margin-top: 1px;
 }
 
-.create-payment-error p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-/* =========================================================
-   FORM SECTION
-   ========================================================= */
+/* Form panel */
 
 .create-payment-form-section {
     width: 100%;
-    max-width: 1100px;
-
-    margin: 0 auto;
-
-    padding: 24px;
-
-    background: #ffffff;
-
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-
+    padding: 25px;
+    border: 1px solid #e5eaf1;
+    border-radius: 15px;
     box-sizing: border-box;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    background: #ffffff;
+    box-shadow: 0 4px 18px rgb(20 36 70 / 4%);
 }
 
-/* =========================================================
-   SECTION HEADER
-   ========================================================= */
+/* Section header */
 
 .payment-section-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
     margin-bottom: 24px;
-    padding-bottom: 16px;
+    padding-bottom: 19px;
+    border-bottom: 1px solid #edf0f5;
+}
 
-    border-bottom: 1px solid #e2e8f0;
+.payment-section-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border: 1px solid #dbeafe;
+    border-radius: 11px;
+    background: #eff6ff;
+    color: #2563eb;
 }
 
 .payment-section-header h2 {
     margin: 0 0 5px;
-
-    color: #0f172a;
-
-    font-size: 18px;
-    font-weight: 700;
+    color: #1e293b;
+    font-size: 17px;
+    font-weight: 750;
 }
 
 .payment-section-header p {
     margin: 0;
-
-    color: #64748b;
-
-    font-size: 13px;
+    color: #8490a3;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
-/* =========================================================
-   FORM GRID
-   ========================================================= */
+/* Form grid */
 
 .payment-form-grid {
     display: grid;
-
     grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    gap: 20px;
+    gap: 21px;
 }
 
 .payment-form-group {
     display: flex;
-    flex-direction: column;
     min-width: 0;
+    flex-direction: column;
 }
 
 .payment-form-group.full-width {
     grid-column: 1 / -1;
 }
 
-/* =========================================================
-   LABEL
-   ========================================================= */
-
 .payment-form-group label {
-    margin-bottom: 7px;
-
+    margin-bottom: 8px;
     color: #334155;
-
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .payment-form-group label span {
+    margin-left: 2px;
     color: #dc2626;
 }
-
-/* =========================================================
-   INPUTS / SELECT
-   ========================================================= */
 
 .payment-form-group input,
 .payment-form-group select {
     width: 100%;
-    height: 42px;
-
-    padding: 0 12px;
-
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-
-    background: #ffffff;
-    color: #0f172a;
-
-    font-family: inherit;
-    font-size: 14px;
-
-    outline: none;
-
+    min-width: 0;
+    height: 44px;
     box-sizing: border-box;
-
+    padding: 0 12px;
+    border: 1px solid #dbe2ed;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #26354b;
+    font-family: inherit;
+    font-size: 13px;
     transition:
         border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        background 0.2s ease;
+        box-shadow 0.2s ease;
 }
 
 .payment-form-group input::placeholder {
-    color: #94a3b8;
+    color: #a0aaba;
+}
+
+.payment-form-group input:hover,
+.payment-form-group select:hover {
+    border-color: #b8c4d3;
 }
 
 .payment-form-group input:focus,
 .payment-form-group select:focus {
-    border-color: #2563eb;
-
-    box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.1);
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 9%);
 }
 
 .payment-form-group input:disabled,
@@ -233,93 +236,70 @@
     cursor: not-allowed;
 }
 
-/* =========================================================
-   SELECT
-   ========================================================= */
-
 .payment-form-group select {
     cursor: pointer;
 }
 
-.payment-form-group select:disabled {
-    cursor: not-allowed;
-}
-
-/* =========================================================
-   INPUT HELP TEXT
-   ========================================================= */
-
 .payment-form-group small {
-    margin-top: 6px;
-
-    color: #64748b;
-
-    font-size: 11px;
-    line-height: 1.4;
+    margin-top: 7px;
+    color: #94a3b8;
+    font-size: 10px;
+    line-height: 1.5;
 }
 
-/* =========================================================
-   AMOUNT INPUT
-   ========================================================= */
+/* Amount */
 
 .amount-input-wrapper {
     display: flex;
     align-items: center;
-
-    height: 42px;
-
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-
-    background: #ffffff;
-
+    height: 44px;
     overflow: hidden;
-
+    border: 1px solid #dbe2ed;
+    border-radius: 8px;
+    background: #ffffff;
     transition:
         border-color 0.2s ease,
         box-shadow 0.2s ease;
 }
 
 .amount-input-wrapper:focus-within {
-    border-color: #2563eb;
-
-    box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.1);
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 9%);
 }
 
 .amount-input-wrapper > span {
     display: flex;
     align-items: center;
     justify-content: center;
-
-    width: 42px;
+    width: 43px;
     height: 100%;
-
-    background: #f8fafc;
-
+    flex: 0 0 43px;
     border-right: 1px solid #e2e8f0;
-
+    background: #f8fafc;
     color: #475569;
-
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .amount-input-wrapper input {
+    width: 100%;
     height: 100%;
-
+    min-width: 0;
+    padding: 0 12px;
     border: 0;
     border-radius: 0;
-
+    outline: none;
+    background: transparent;
+    color: #172033;
+    font-family: inherit;
+    font-size: 13px;
     box-shadow: none !important;
 }
 
 .amount-input-wrapper input:focus {
     border: 0;
-    box-shadow: none !important;
+    box-shadow: none;
 }
-
-/* Remove number arrows */
 
 .amount-input-wrapper input::-webkit-outer-spin-button,
 .amount-input-wrapper input::-webkit-inner-spin-button {
@@ -331,300 +311,284 @@
     -moz-appearance: textfield;
 }
 
-/* =========================================================
-   SELECTED LEASE CARD
-   ========================================================= */
+/* Date inputs */
+
+.payment-input-icon {
+    position: relative;
+}
+
+.payment-input-icon > svg {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    z-index: 1;
+    color: #94a3b8;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.payment-input-icon input {
+    padding-left: 38px;
+}
+
+/* Selected lease */
 
 .selected-lease-card {
-    padding: 18px;
-
+    min-width: 0;
+    padding: 19px;
     border: 1px solid #bfdbfe;
     border-radius: 12px;
-
-    background: #eff6ff;
-
     box-sizing: border-box;
+    background: #f5f9ff;
 }
 
 .selected-lease-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-
-    gap: 16px;
-
-    margin-bottom: 18px;
+    gap: 15px;
+    margin-bottom: 17px;
 }
 
 .selected-lease-label {
     display: block;
-
-    margin-bottom: 4px;
-
+    margin-bottom: 5px;
     color: #64748b;
-
-    font-size: 11px;
-    font-weight: 600;
-
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
 }
 
 .selected-lease-header h3 {
     margin: 0;
-
-    color: #0f172a;
-
-    font-size: 17px;
-    font-weight: 700;
+    color: #172033;
+    font-size: 16px;
+    font-weight: 750;
 }
 
 .selected-lease-status {
     display: inline-flex;
     align-items: center;
-
-    padding: 5px 10px;
-
+    padding: 6px 10px;
     border-radius: 999px;
-
     background: #dcfce7;
     color: #166534;
-
-    font-size: 11px;
-    font-weight: 700;
-
+    font-size: 10px;
+    font-weight: 750;
     white-space: nowrap;
 }
 
-/* =========================================================
-   SELECTED LEASE DETAILS
-   ========================================================= */
-
 .selected-lease-grid {
     display: grid;
-
     grid-template-columns: repeat(4, minmax(0, 1fr));
-
-    gap: 12px;
+    gap: 11px;
 }
 
 .selected-lease-grid > div {
-    padding: 12px;
-
-    border: 1px solid #dbeafe;
-    border-radius: 8px;
-
-    background: #ffffff;
-
     min-width: 0;
+    padding: 12px;
+    border: 1px solid #e1ebfa;
+    border-radius: 9px;
+    background: #ffffff;
 }
 
 .selected-lease-grid span {
     display: block;
-
-    margin-bottom: 5px;
-
-    color: #64748b;
-
-    font-size: 11px;
-    font-weight: 500;
+    margin-bottom: 6px;
+    color: #8490a3;
+    font-size: 10px;
+    font-weight: 600;
 }
 
 .selected-lease-grid strong {
     display: block;
-
-    color: #0f172a;
-
-    font-size: 13px;
-    font-weight: 600;
-
-    line-height: 1.4;
-
+    color: #26354b;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
-/* =========================================================
-   ACTIONS
-   ========================================================= */
+/* Payment note */
+
+.create-payment-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 23px;
+    padding: 12px 14px;
+    border: 1px solid #dbeafe;
+    border-radius: 9px;
+    background: #f8fbff;
+    color: #475569;
+}
+
+.create-payment-note svg {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: #2563eb;
+}
+
+.create-payment-note p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+/* Actions */
 
 .create-payment-actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-
     gap: 10px;
-
-    margin-top: 28px;
+    margin-top: 25px;
     padding-top: 20px;
-
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #edf0f5;
 }
 
-/* Cancel */
+.cancel-payment-btn,
+.save-payment-btn,
+.secondary-payment-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 43px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
 
 .cancel-payment-btn {
-    height: 42px;
-
-    padding: 0 18px;
-
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-
+    border: 1px solid #dbe2ed;
     background: #ffffff;
     color: #475569;
-
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition: all 0.2s ease;
 }
 
-.cancel-payment-btn:hover {
+.cancel-payment-btn:hover:not(:disabled) {
+    border-color: #cbd5e1;
     background: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
 }
-
-/* Save */
 
 .save-payment-btn {
-    height: 42px;
-
-    padding: 0 20px;
-
     border: 1px solid #2563eb;
-    border-radius: 8px;
-
     background: #2563eb;
     color: #ffffff;
-
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition: all 0.2s ease;
+    box-shadow: 0 3px 8px rgb(37 99 235 / 14%);
 }
 
-.save-payment-btn:hover {
-    background: #1d4ed8;
+.save-payment-btn:hover:not(:disabled) {
     border-color: #1d4ed8;
-}
-
-.save-payment-btn:disabled,
-.cancel-payment-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-/* =========================================================
-   LOADING
-   ========================================================= */
-
-.payment-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    min-height: 180px;
-
-    color: #64748b;
-
-    font-size: 14px;
-}
-
-/* =========================================================
-   EMPTY STATE
-   ========================================================= */
-
-.payment-empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-
-    min-height: 280px;
-
-    text-align: center;
-}
-
-.payment-empty-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 56px;
-    height: 56px;
-
-    margin-bottom: 14px;
-
-    border-radius: 50%;
-
-    background: #eff6ff;
-
-    font-size: 24px;
-}
-
-.payment-empty-state h2 {
-    margin: 0 0 7px;
-
-    color: #0f172a;
-
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.payment-empty-state p {
-    max-width: 400px;
-
-    margin: 0 0 18px;
-
-    color: #64748b;
-
-    font-size: 13px;
-    line-height: 1.5;
+    background: #1d4ed8;
+    box-shadow: 0 5px 12px rgb(37 99 235 / 18%);
+    transform: translateY(-1px);
 }
 
 .secondary-payment-btn {
-    height: 40px;
-
-    padding: 0 16px;
-
-    border: 1px solid #2563eb;
-    border-radius: 8px;
-
+    border: 1px solid #dbe2ed;
     background: #ffffff;
-    color: #2563eb;
-
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition: all 0.2s ease;
+    color: #334155;
 }
 
-.secondary-payment-btn:hover {
+.secondary-payment-btn:hover:not(:disabled) {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.cancel-payment-btn:disabled,
+.save-payment-btn:disabled,
+.secondary-payment-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Loading and empty states */
+
+.create-payment-state-card {
+    display: flex;
+    min-height: 290px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 22px;
+    border: 1px solid #e5eaf1;
+    border-radius: 15px;
+    background: #ffffff;
+    box-shadow: 0 4px 18px rgb(20 36 70 / 4%);
+    text-align: center;
+}
+
+.create-payment-state-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 55px;
+    height: 55px;
+    margin-bottom: 15px;
+    border: 1px solid #dbeafe;
+    border-radius: 15px;
     background: #eff6ff;
+    color: #2563eb;
 }
 
-/* =========================================================
-   TABLET
-   ========================================================= */
+.create-payment-state-card > svg {
+    margin-bottom: 14px;
+    color: #2563eb;
+}
+
+.create-payment-state-card h2 {
+    margin: 0 0 8px;
+    color: #172033;
+    font-size: 18px;
+    font-weight: 750;
+}
+
+.create-payment-state-card p {
+    max-width: 390px;
+    margin: 0 0 19px;
+    color: #8490a3;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.create-payment-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+/* Spinner */
+
+.create-payment-spinner {
+    animation: create-payment-spin 1s linear infinite;
+}
+
+@keyframes create-payment-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Tablet */
 
 @media (max-width: 900px) {
-
     .create-payment-page {
-        padding: 20px;
+        padding: 24px 19px 40px;
     }
 
     .create-payment-form-section {
-        padding: 20px;
+        padding: 21px;
     }
 
     .selected-lease-grid {
@@ -632,28 +596,27 @@
     }
 }
 
-/* =========================================================
-   MOBILE
-   ========================================================= */
+/* Mobile */
 
-@media (max-width: 700px) {
-
+@media (max-width: 650px) {
     .create-payment-page {
-        padding: 16px;
+        padding: 19px 14px 32px;
     }
 
-    .create-payment-header h1 {
-        font-size: 24px;
+    .create-payment-title-icon {
+        width: 47px;
+        height: 47px;
+        flex-basis: 47px;
     }
 
     .create-payment-form-section {
-        padding: 16px;
-        border-radius: 10px;
+        padding: 18px 15px;
+        border-radius: 12px;
     }
 
     .payment-form-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 17px;
     }
 
     .payment-form-group.full-width {
@@ -661,16 +624,7 @@
     }
 
     .selected-lease-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .selected-lease-header {
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    .selected-lease-status {
-        align-self: flex-start;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .create-payment-actions {
@@ -681,46 +635,74 @@
     .cancel-payment-btn,
     .save-payment-btn {
         width: 100%;
+        min-height: 46px;
     }
 }
 
-/* =========================================================
-   SMALL MOBILE
-   ========================================================= */
+/* Small mobile */
 
-@media (max-width: 480px) {
-
+@media (max-width: 420px) {
     .create-payment-page {
-        padding: 12px;
+        padding: 16px 11px 27px;
     }
 
     .create-payment-header {
-        margin-bottom: 18px;
+        margin-bottom: 19px;
     }
 
     .create-payment-header h1 {
-        font-size: 22px;
+        font-size: 25px;
     }
 
     .create-payment-header p {
         font-size: 12px;
     }
 
-    .back-payment-btn {
-        padding: 7px 10px;
-        font-size: 12px;
+    .create-payment-title-row {
+        align-items: flex-start;
+    }
+
+    .create-payment-title-icon {
+        width: 41px;
+        height: 41px;
+        flex-basis: 41px;
+        border-radius: 11px;
+    }
+
+    .create-payment-title-icon svg {
+        width: 20px;
+        height: 20px;
     }
 
     .create-payment-form-section {
-        padding: 14px;
+        padding: 16px 13px;
     }
 
     .payment-section-header {
-        margin-bottom: 18px;
-        padding-bottom: 14px;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 19px;
+        padding-bottom: 15px;
+    }
+
+    .payment-section-icon {
+        width: 37px;
+        height: 37px;
+        flex-basis: 37px;
     }
 
     .payment-section-header h2 {
+        font-size: 15px;
+    }
+
+    .payment-section-header p {
+        font-size: 11px;
+    }
+
+    .payment-form-group input,
+    .payment-form-group select,
+    .amount-input-wrapper {
+        height: 44px;
         font-size: 16px;
     }
 
@@ -728,18 +710,40 @@
         padding: 14px;
     }
 
-    .selected-lease-header h3 {
-        font-size: 15px;
+    .selected-lease-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .selected-lease-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
     }
 
     .selected-lease-grid > div {
         padding: 10px;
     }
 
-    .payment-form-group input,
-    .payment-form-group select,
-    .amount-input-wrapper {
-        height: 40px;
+    .create-payment-state-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .create-payment-state-actions button {
+        width: 100%;
     }
 }
 
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+    .create-payment-page *,
+    .create-payment-page *::before,
+    .create-payment-page *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

@@ -1,11 +1,89 @@
 
-import React, { useEffect, useState } from "react";
+import React, {
+    useCallback,
+    useEffect,
+    useRef,
+    useState
+} from "react";
 import { useNavigate } from "react-router-dom";
+import {
+    AlertCircle,
+    ArrowLeft,
+    CalendarDays,
+    CheckCircle2,
+    CreditCard,
+    FileText,
+    IndianRupee,
+    LoaderCircle,
+    RefreshCw,
+    Wallet
+} from "lucide-react";
 
 import { createPayment } from "../../../services/paymentService";
 import { getLeases } from "../../../services/leaseService";
 
 import "./CreatePayment.css";
+
+const INITIAL_FORM = {
+    leaseId: "",
+    amount: "",
+    dueDate: "",
+    paymentDate: "",
+    paymentMethod: "",
+    transactionReference: ""
+};
+
+const getErrorMessage = (error, fallback) =>
+    error?.response?.data?.message ||
+    error?.response?.data?.error ||
+    error?.message ||
+    fallback;
+
+const getLeaseList = (response) => {
+    const candidates = [
+        response?.content,
+        response?.data?.content,
+        response?.data?.data?.content,
+        response?.data,
+        response
+    ];
+
+    return candidates.find(Array.isArray) || [];
+};
+
+const formatCurrency = (value) => {
+    const amount = Number(value);
+
+    if (!Number.isFinite(amount)) return "—";
+
+    return amount.toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2
+    });
+};
+
+const formatDate = (value) => {
+    if (!value) return "—";
+
+    const parts = String(value).slice(0, 10).split("-");
+
+    if (parts.length !== 3) return value;
+
+    const date = new Date(
+        Number(parts[0]),
+        Number(parts[1]) - 1,
+        Number(parts[2])
+    );
+
+    if (Number.isNaN(date.getTime())) return value;
+
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+};
 
 const CreatePayment = () => {
     const navigate = useNavigate();
@@ -15,116 +93,104 @@ const CreatePayment = () => {
 
     const [loadingLeases, setLoadingLeases] = useState(true);
     const [saving, setSaving] = useState(false);
-
     const [error, setError] = useState("");
 
-    const [formData, setFormData] = useState({
-        leaseId: "",
-        amount: "",
-        dueDate: "",
-        paymentDate: "",
-        paymentMethod: "",
-        transactionReference: "",
-    });
+    const [formData, setFormData] = useState(INITIAL_FORM);
 
-    // =========================================================
-    // Load Active Leases
-    // =========================================================
+    const requestVersionRef = useRef(0);
+    const submittingRef = useRef(false);
+
+    const loadLeases = useCallback(async () => {
+        const requestVersion = ++requestVersionRef.current;
+
+        setLoadingLeases(true);
+        setError("");
+
+        try {
+            const response = await getLeases(0, 100, "ACTIVE");
+
+            if (requestVersion !== requestVersionRef.current) {
+                return;
+            }
+
+            const activeLeases = getLeaseList(response).filter(
+                (lease) =>
+                    String(lease?.status || "").toUpperCase() === "ACTIVE"
+            );
+
+            setLeases(activeLeases);
+        } catch (err) {
+            if (requestVersion !== requestVersionRef.current) {
+                return;
+            }
+
+            setError(
+                getErrorMessage(err, "Failed to load active leases.")
+            );
+            setLeases([]);
+        } finally {
+            if (requestVersion === requestVersionRef.current) {
+                setLoadingLeases(false);
+            }
+        }
+    }, []);
 
     useEffect(() => {
         loadLeases();
-    }, []);
 
-    const loadLeases = async () => {
-        try {
-            setLoadingLeases(true);
-            setError("");
-
-            const response = await getLeases(0, 100, "ACTIVE");
-
-            const pageData = response?.data;
-
-            setLeases(pageData?.content || []);
-        } catch (err) {
-            console.error("Failed to load leases:", err);
-
-            setError(
-                err.response?.data?.message ||
-                "Failed to load active leases."
-            );
-        } finally {
-            setLoadingLeases(false);
-        }
-    };
-
-    // =========================================================
-    // Handle Lease Selection
-    // =========================================================
+        return () => {
+            requestVersionRef.current += 1;
+        };
+    }, [loadLeases]);
 
     const handleLeaseChange = (event) => {
         const leaseId = event.target.value;
-
-        if (!leaseId) {
-            setSelectedLease(null);
-
-            setFormData({
-                ...formData,
-                leaseId: "",
-                amount: "",
-            });
-
-            return;
-        }
 
         const lease = leases.find(
             (item) => String(item.id) === String(leaseId)
         );
 
         setSelectedLease(lease || null);
-
-        setFormData({
-            ...formData,
-            leaseId: leaseId,
-            amount: lease?.monthlyRent || "",
-        });
+        setFormData((previous) => ({
+            ...previous,
+            leaseId,
+            amount: lease ? String(lease.monthlyRent ?? "") : ""
+        }));
+        setError("");
     };
-
-    // =========================================================
-    // Handle Input
-    // =========================================================
 
     const handleChange = (event) => {
         const { name, value } = event.target;
 
         setFormData((previous) => ({
             ...previous,
-            [name]: value,
+            [name]: value
         }));
-    };
 
-    // =========================================================
-    // Validation
-    // =========================================================
+        setError("");
+    };
 
     const validateForm = () => {
         if (!formData.leaseId) {
-            return "Please select a lease.";
+            return "Please select an active lease.";
         }
 
-        if (!formData.amount || Number(formData.amount) <= 0) {
-            return "Amount must be greater than zero.";
+        const amount = Number(formData.amount);
+
+        if (
+            formData.amount === "" ||
+            !Number.isFinite(amount) ||
+            amount <= 0
+        ) {
+            return "Enter a valid payment amount greater than zero.";
         }
 
         if (!formData.dueDate) {
-            return "Please select a due date.";
+            return "Please select the payment due date.";
         }
 
         if (!formData.paymentDate) {
-            return "Please select the payment date.";
-        }
-
-        if (formData.paymentDate > formData.dueDate) {
-            return "Payment date cannot be after the due date.";
+            return "Please select the date payment was received.";
         }
 
         if (!formData.paymentMethod) {
@@ -134,12 +200,10 @@ const CreatePayment = () => {
         return "";
     };
 
-    // =========================================================
-    // Submit
-    // =========================================================
-
     const handleSubmit = async (event) => {
         event.preventDefault();
+
+        if (submittingRef.current) return;
 
         const validationError = validateForm();
 
@@ -148,10 +212,12 @@ const CreatePayment = () => {
             return;
         }
 
-        try {
-            setSaving(true);
-            setError("");
+        submittingRef.current = true;
+        setSaving(true);
+        setError("");
 
+        try {
+            // Keep the existing backend request contract unchanged.
             const paymentData = {
                 leaseId: Number(formData.leaseId),
                 amount: Number(formData.amount),
@@ -159,387 +225,400 @@ const CreatePayment = () => {
                 paymentDate: formData.paymentDate,
                 paymentMethod: formData.paymentMethod,
                 transactionReference:
-                    formData.transactionReference.trim() || null,
+                    formData.transactionReference.trim() || null
             };
 
-            await createPayment(paymentData);
+            const response = await createPayment(paymentData);
+
+            if (response?.success === false) {
+                throw new Error(
+                    response.message || "Failed to record payment."
+                );
+            }
 
             navigate("/payments");
         } catch (err) {
-            console.error("Failed to create payment:", err);
-
             setError(
-                err.response?.data?.message ||
-                "Failed to record payment."
+                getErrorMessage(err, "Failed to record payment.")
             );
         } finally {
+            submittingRef.current = false;
             setSaving(false);
         }
     };
 
-    // =========================================================
-    // Loading
-    // =========================================================
-
-    if (loadingLeases) {
-        return (
-            <div className="create-payment-page">
-                <div className="create-payment-header">
-                    <div>
-                        <h1>Record Payment</h1>
-                        <p>Record a rent payment received from a tenant.</p>
-                    </div>
-                </div>
-
-                <div className="create-payment-form-section">
-                    <div className="payment-loading">
-                        Loading active leases...
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    // =========================================================
-    // UI
-    // =========================================================
+    const handleBack = () => {
+        if (!saving) {
+            navigate("/payments");
+        }
+    };
 
     return (
-        <div className="create-payment-page">
-
-            {/* Header */}
-            <div className="create-payment-header">
-
-                <div>
+        <main className="create-payment-page">
+            <div className="create-payment-container">
+                <header className="create-payment-header">
                     <button
                         type="button"
                         className="back-payment-btn"
-                        onClick={() => navigate("/payments")}
+                        onClick={handleBack}
+                        disabled={saving}
                     >
-                        ← Back to Payments
+                        <ArrowLeft size={17} />
+                        Back to Payments
                     </button>
 
-                    <h1>Record Payment</h1>
-
-                    <p>
-                        Record a rent payment received from a tenant.
-                    </p>
-                </div>
-
-            </div>
-
-            {/* Error */}
-            {error && (
-                <div className="create-payment-error">
-                    <span>⚠</span>
-                    <p>{error}</p>
-                </div>
-            )}
-
-            {/* No Leases */}
-            {leases.length === 0 ? (
-                <div className="create-payment-form-section">
-                    <div className="payment-empty-state">
-                        <div className="payment-empty-icon">📄</div>
-
-                        <h2>No Active Leases</h2>
-
-                        <p>
-                            You need an active lease before recording
-                            a payment.
-                        </p>
-
-                        <button
-                            type="button"
-                            className="secondary-payment-btn"
-                            onClick={() => navigate("/leases")}
-                        >
-                            View Leases
-                        </button>
-                    </div>
-                </div>
-            ) : (
-
-                <form
-                    className="create-payment-form-section"
-                    onSubmit={handleSubmit}
-                >
-
-                    <div className="payment-section-header">
+                    <div className="create-payment-title-row">
                         <div>
-                            <h2>Payment Information</h2>
+                            <span className="create-payment-eyebrow">
+                                FINANCIAL MANAGEMENT
+                            </span>
+                            <h1>Record Payment</h1>
                             <p>
-                                Select the lease and enter payment details.
+                                Add a rent payment received from a tenant
+                                and keep your collection records up to date.
                             </p>
                         </div>
+
+                        <div className="create-payment-title-icon">
+                            <Wallet size={25} />
+                        </div>
                     </div>
+                </header>
 
-                    {/* Lease */}
-                    <div className="payment-form-grid">
+                {error && (
+                    <div
+                        className="create-payment-error"
+                        role="alert"
+                    >
+                        <AlertCircle size={19} />
+                        <span>{error}</span>
+                    </div>
+                )}
 
-                        <div className="payment-form-group full-width">
+                {loadingLeases ? (
+                    <section className="create-payment-state-card">
+                        <LoaderCircle
+                            size={30}
+                            className="create-payment-spinner"
+                        />
+                        <h2>Loading active leases</h2>
+                        <p>
+                            Retrieving leases available for payment recording.
+                        </p>
+                    </section>
+                ) : leases.length === 0 ? (
+                    <section className="create-payment-state-card">
+                        <div className="create-payment-state-icon">
+                            <FileText size={25} />
+                        </div>
+                        <h2>No active leases found</h2>
+                        <p>
+                            An active lease is required before you can
+                            record a rent payment.
+                        </p>
 
-                            <label htmlFor="leaseId">
-                                Lease <span>*</span>
-                            </label>
-
-                            <select
-                                id="leaseId"
-                                name="leaseId"
-                                value={formData.leaseId}
-                                onChange={handleLeaseChange}
-                                disabled={saving}
-                                required
+                        <div className="create-payment-state-actions">
+                            <button
+                                type="button"
+                                className="secondary-payment-btn"
+                                onClick={loadLeases}
                             >
-                                <option value="">
-                                    Select an active lease
-                                </option>
+                                <RefreshCw size={16} />
+                                Retry
+                            </button>
 
-                                {leases.map((lease) => (
-                                    <option
-                                        key={lease.id}
-                                        value={lease.id}
-                                    >
-                                        Lease #{lease.id} —{" "}
-                                        {lease.propertyName} —{" "}
-                                        {lease.tenantName} — ₹
-                                        {Number(
-                                            lease.monthlyRent || 0
-                                        ).toLocaleString("en-IN")}
-                                    </option>
-                                ))}
-                            </select>
-
+                            <button
+                                type="button"
+                                className="save-payment-btn"
+                                onClick={() => navigate("/leases")}
+                            >
+                                View Leases
+                            </button>
+                        </div>
+                    </section>
+                ) : (
+                    <form
+                        className="create-payment-form-section"
+                        onSubmit={handleSubmit}
+                        noValidate
+                    >
+                        <div className="payment-section-header">
+                            <div className="payment-section-icon">
+                                <CreditCard size={19} />
+                            </div>
+                            <div>
+                                <h2>Payment information</h2>
+                                <p>
+                                    Select the active lease and enter
+                                    the payment details.
+                                </p>
+                            </div>
                         </div>
 
-                        {/* Selected Lease Summary */}
-                        {selectedLease && (
-                            <div className="selected-lease-card full-width">
+                        <div className="payment-form-grid">
+                            <div className="payment-form-group full-width">
+                                <label htmlFor="leaseId">
+                                    Active lease <span>*</span>
+                                </label>
 
-                                <div className="selected-lease-header">
-                                    <div>
-                                        <span className="selected-lease-label">
-                                            Selected Lease
-                                        </span>
-
-                                        <h3>
-                                            Lease #{selectedLease.id}
-                                        </h3>
-                                    </div>
-
-                                    <span className="selected-lease-status">
-                                        {selectedLease.status}
-                                    </span>
-                                </div>
-
-                                <div className="selected-lease-grid">
-
-                                    <div>
-                                        <span>Property</span>
-                                        <strong>
-                                            {selectedLease.propertyName || "-"}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Tenant</span>
-                                        <strong>
-                                            {selectedLease.tenantName || "-"}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Monthly Rent</span>
-                                        <strong>
-                                            ₹
-                                            {Number(
-                                                selectedLease.monthlyRent || 0
-                                            ).toLocaleString("en-IN")}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Lease Period</span>
-                                        <strong>
-                                            {selectedLease.startDate || "-"}
-                                            {" → "}
-                                            {selectedLease.endDate || "-"}
-                                        </strong>
-                                    </div>
-
-                                </div>
-
-                            </div>
-                        )}
-
-                        {/* Amount */}
-                        <div className="payment-form-group">
-
-                            <label htmlFor="amount">
-                                Amount <span>*</span>
-                            </label>
-
-                            <div className="amount-input-wrapper">
-                                <span>₹</span>
-
-                                <input
-                                    type="number"
-                                    id="amount"
-                                    name="amount"
-                                    value={formData.amount}
-                                    onChange={handleChange}
-                                    min="1"
-                                    step="0.01"
-                                    placeholder="Enter amount"
+                                <select
+                                    id="leaseId"
+                                    name="leaseId"
+                                    value={formData.leaseId}
+                                    onChange={handleLeaseChange}
                                     disabled={saving}
                                     required
-                                />
+                                >
+                                    <option value="">
+                                        Select an active lease
+                                    </option>
+
+                                    {leases.map((lease) => (
+                                        <option
+                                            key={lease.id}
+                                            value={lease.id}
+                                        >
+                                            Lease #{lease.id} —{" "}
+                                            {lease.propertyName || "Property"}{" "}
+                                            — {lease.tenantName || "Tenant"}{" "}
+                                            — {formatCurrency(
+                                                lease.monthlyRent
+                                            )}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <small>
+                                    Only active leases are available.
+                                </small>
                             </div>
 
-                            <small>
-                                Defaulted to the selected lease's monthly rent.
-                            </small>
+                            {selectedLease && (
+                                <section className="selected-lease-card full-width">
+                                    <div className="selected-lease-header">
+                                        <div>
+                                            <span className="selected-lease-label">
+                                                SELECTED LEASE
+                                            </span>
+                                            <h3>
+                                                Lease #{selectedLease.id}
+                                            </h3>
+                                        </div>
 
+                                        <span className="selected-lease-status">
+                                            {selectedLease.status}
+                                        </span>
+                                    </div>
+
+                                    <div className="selected-lease-grid">
+                                        <div>
+                                            <span>Property</span>
+                                            <strong>
+                                                {selectedLease.propertyName ||
+                                                    "—"}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Tenant</span>
+                                            <strong>
+                                                {selectedLease.tenantName ||
+                                                    "—"}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Monthly rent</span>
+                                            <strong>
+                                                {formatCurrency(
+                                                    selectedLease.monthlyRent
+                                                )}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Lease period</span>
+                                            <strong>
+                                                {formatDate(
+                                                    selectedLease.startDate
+                                                )}
+                                                {" – "}
+                                                {formatDate(
+                                                    selectedLease.endDate
+                                                )}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </section>
+                            )}
+
+                            <div className="payment-form-group">
+                                <label htmlFor="amount">
+                                    Payment amount <span>*</span>
+                                </label>
+
+                                <div className="amount-input-wrapper">
+                                    <span>₹</span>
+                                    <input
+                                        type="number"
+                                        id="amount"
+                                        name="amount"
+                                        value={formData.amount}
+                                        onChange={handleChange}
+                                        min="0.01"
+                                        step="0.01"
+                                        inputMode="decimal"
+                                        placeholder="Enter amount"
+                                        disabled={saving}
+                                        required
+                                    />
+                                </div>
+
+                                <small>
+                                    Defaults to the selected lease's monthly
+                                    rent. You can adjust it if needed.
+                                </small>
+                            </div>
+
+                            <div className="payment-form-group">
+                                <label htmlFor="dueDate">
+                                    Due date <span>*</span>
+                                </label>
+
+                                <div className="payment-input-icon">
+                                    <CalendarDays size={17} />
+                                    <input
+                                        type="date"
+                                        id="dueDate"
+                                        name="dueDate"
+                                        value={formData.dueDate}
+                                        onChange={handleChange}
+                                        disabled={saving}
+                                        required
+                                    />
+                                </div>
+                                <small>
+                                    The date this payment was due.
+                                </small>
+                            </div>
+
+                            <div className="payment-form-group">
+                                <label htmlFor="paymentDate">
+                                    Payment received date <span>*</span>
+                                </label>
+
+                                <div className="payment-input-icon">
+                                    <CalendarDays size={17} />
+                                    <input
+                                        type="date"
+                                        id="paymentDate"
+                                        name="paymentDate"
+                                        value={formData.paymentDate}
+                                        onChange={handleChange}
+                                        disabled={saving}
+                                        required
+                                    />
+                                </div>
+                                <small>
+                                    The actual date the tenant paid.
+                                </small>
+                            </div>
+
+                            <div className="payment-form-group">
+                                <label htmlFor="paymentMethod">
+                                    Payment method <span>*</span>
+                                </label>
+
+                                <select
+                                    id="paymentMethod"
+                                    name="paymentMethod"
+                                    value={formData.paymentMethod}
+                                    onChange={handleChange}
+                                    disabled={saving}
+                                    required
+                                >
+                                    <option value="">
+                                        Select payment method
+                                    </option>
+                                    <option value="CASH">Cash</option>
+                                    <option value="UPI">UPI</option>
+                                    <option value="BANK_TRANSFER">
+                                        Bank transfer
+                                    </option>
+                                    <option value="CARD">Card</option>
+                                    <option value="CHEQUE">Cheque</option>
+                                </select>
+                            </div>
+
+                            <div className="payment-form-group full-width">
+                                <label htmlFor="transactionReference">
+                                    Transaction reference
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="transactionReference"
+                                    name="transactionReference"
+                                    value={formData.transactionReference}
+                                    onChange={handleChange}
+                                    placeholder="e.g. UPI transaction ID or bank reference"
+                                    maxLength={100}
+                                    disabled={saving}
+                                />
+
+                                <small>
+                                    Optional. Recommended for UPI and bank
+                                    transfers.
+                                </small>
+                            </div>
                         </div>
 
-                        {/* Due Date */}
-                        <div className="payment-form-group">
-
-                            <label htmlFor="dueDate">
-                                Due Date <span>*</span>
-                            </label>
-
-                            <input
-                                type="date"
-                                id="dueDate"
-                                name="dueDate"
-                                value={formData.dueDate}
-                                onChange={handleChange}
-                                disabled={saving}
-                                required
-                            />
-
+                        <div className="create-payment-note">
+                            <AlertCircle size={17} />
+                            <p>
+                                Make sure the payment details match the
+                                amount actually received. A payment date
+                                later than the due date is allowed for
+                                late collections.
+                            </p>
                         </div>
 
-                        {/* Payment Date */}
-                        <div className="payment-form-group">
-
-                            <label htmlFor="paymentDate">
-                                Payment Date <span>*</span>
-                            </label>
-
-                            <input
-                                type="date"
-                                id="paymentDate"
-                                name="paymentDate"
-                                value={formData.paymentDate}
-                                onChange={handleChange}
+                        <div className="create-payment-actions">
+                            <button
+                                type="button"
+                                className="cancel-payment-btn"
+                                onClick={handleBack}
                                 disabled={saving}
-                                required
-                            />
-
-                        </div>
-
-                        {/* Payment Method */}
-                        <div className="payment-form-group">
-
-                            <label htmlFor="paymentMethod">
-                                Payment Method <span>*</span>
-                            </label>
-
-                            <select
-                                id="paymentMethod"
-                                name="paymentMethod"
-                                value={formData.paymentMethod}
-                                onChange={handleChange}
-                                disabled={saving}
-                                required
                             >
-                                <option value="">
-                                    Select payment method
-                                </option>
+                                Cancel
+                            </button>
 
-                                <option value="CASH">
-                                    Cash
-                                </option>
-
-                                <option value="UPI">
-                                    UPI
-                                </option>
-
-                                <option value="BANK_TRANSFER">
-                                    Bank Transfer
-                                </option>
-
-                                <option value="CARD">
-                                    Card
-                                </option>
-
-                                <option value="CHEQUE">
-                                    Cheque
-                                </option>
-
-                            </select>
-
-                        </div>
-
-                        {/* Transaction Reference */}
-                        <div className="payment-form-group full-width">
-
-                            <label htmlFor="transactionReference">
-                                Transaction Reference
-                            </label>
-
-                            <input
-                                type="text"
-                                id="transactionReference"
-                                name="transactionReference"
-                                value={formData.transactionReference}
-                                onChange={handleChange}
-                                placeholder="e.g. UPI-20260908-001"
-                                maxLength="100"
+                            <button
+                                type="submit"
+                                className="save-payment-btn"
                                 disabled={saving}
-                            />
-
-                            <small>
-                                Optional. Recommended for UPI and bank
-                                transfers.
-                            </small>
-
+                            >
+                                {saving ? (
+                                    <>
+                                        <LoaderCircle
+                                            size={17}
+                                            className="create-payment-spinner"
+                                        />
+                                        Recording...
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2 size={17} />
+                                        Record Payment
+                                    </>
+                                )}
+                            </button>
                         </div>
-
-                    </div>
-
-                    {/* Actions */}
-                    <div className="create-payment-actions">
-
-                        <button
-                            type="button"
-                            className="cancel-payment-btn"
-                            onClick={() => navigate("/payments")}
-                            disabled={saving}
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            type="submit"
-                            className="save-payment-btn"
-                            disabled={saving}
-                        >
-                            {saving
-                                ? "Recording..."
-                                : "Record Payment"}
-                        </button>
-
-                    </div>
-
-                </form>
-            )}
-
-        </div>
+                    </form>
+                )}
+            </div>
+        </main>
     );
 };
 
 export default CreatePayment;
-

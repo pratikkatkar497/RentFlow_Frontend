@@ -1,234 +1,319 @@
+
+import { memo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Building2,
-  MapPin,
-  Home,
-  CheckCircle2,
-  Users,
-  BedDouble,
-  Ruler,
-  IndianRupee,
+    Building2,
+    MapPin,
+    Home,
+    CheckCircle2,
+    Users,
+    BedDouble,
+    Ruler,
+    IndianRupee,
+    Wrench,
+    ArrowUpRight,
 } from "lucide-react";
+
 import "./PropertyCard.css";
-const PropertyCard = ({ property }) => {
-  const navigate = useNavigate();
-  const getStatusClass = (status) => {
-    switch (status) {
-      case "OCCUPIED":
-        return "badge-occupied";
-      case "AVAILABLE":
-        return "badge-available";
-      case "MAINTENANCE":
-        return "badge-maintenance";
-      default:
-        return "badge-default";
+
+const currencyFormatter = new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 0,
+});
+
+const numberFormatter = new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 2,
+});
+
+const formatCurrency = (value) => {
+    if (value === null || value === undefined || value === "") {
+        return null;
     }
-  };
-  const formatCurrency = (value) => {
-    if (value === null || value === undefined) {
-      return "—";
-    }
-    return `₹${Number(value).toLocaleString("en-IN")}`;
-  };
-  const formatRange = (min, max, formatter) => {
-    if (
-      min === null ||
-      min === undefined ||
-      max === null ||
-      max === undefined
-    ) {
-      return "—";
-    }
-    if (Number(min) === Number(max)) {
-      return formatter(min);
-    }
-    return `${formatter(min)} – ${formatter(max)}`;
-  };
-  const formatRentRange = () => {
-    if (
-      property.minRent === null ||
-      property.minRent === undefined ||
-      property.maxRent === null ||
-      property.maxRent === undefined
-    ) {
-      return "Rent not set";
-    }
-    if (Number(property.minRent) === Number(property.maxRent)) {
-      return formatCurrency(property.minRent);
-    }
-    return `${formatCurrency(property.minRent)} – ${formatCurrency(property.maxRent)}`;
-  };
-  const formatBedroomRange = () => {
-    if (
-      property.minBedrooms === null ||
-      property.minBedrooms === undefined ||
-      property.maxBedrooms === null ||
-      property.maxBedrooms === undefined
-    ) {
-      return "BHK not set";
-    }
-    if (Number(property.minBedrooms) === Number(property.maxBedrooms)) {
-      return `${property.minBedrooms} BHK`;
-    }
-    return `${property.minBedrooms}–${property.maxBedrooms} BHK`;
-  };
-  const formatAreaRange = () => {
-    if (
-      property.minArea === null ||
-      property.minArea === undefined ||
-      property.maxArea === null ||
-      property.maxArea === undefined
-    ) {
-      return "Area not set";
-    }
-    const min = Number(property.minArea);
-    const max = Number(property.maxArea);
-    if (min === max) {
-      return `${min.toLocaleString("en-IN")} sq.ft`;
-    }
-    return `${min.toLocaleString("en-IN")} – ${max.toLocaleString("en-IN")} sq.ft`;
-  };
-  const totalUnits = Number(property.totalUnits ?? 0);
-  const availableUnits = Number(property.availableUnits ?? 0);
-  const occupiedUnits = Number(property.occupiedUnits ?? 0);
-  const maintenanceUnits = Number(property.maintenanceUnits ?? 0);
-  return (
-    <article className="property-card">
-      {" "}
-      {/* ===================================================== PROPERTY HEADER ===================================================== */}{" "}
-      <div className="property-card-image">
-        {" "}
-        <div className="property-image-placeholder">
-          {" "}
-          <Building2 size={42} />{" "}
-        </div>{" "}
-        <span className={`property-status ${getStatusClass(property.status)}`}>
-          {" "}
-          {property.status || "ACTIVE"}{" "}
-        </span>{" "}
-      </div>{" "}
-      {/* ===================================================== PROPERTY CONTENT ===================================================== */}{" "}
-      <div className="property-card-content">
-        {" "}
-        <div className="property-card-header">
-          {" "}
-          <div>
-            {" "}
-            <h3> {property.propertyName || "Unnamed Property"} </h3>{" "}
-            <span className="property-type">
-              {" "}
-              {property.propertyType || "Property"}{" "}
-            </span>{" "}
-          </div>{" "}
-        </div>{" "}
-        {/* ================================================= LOCATION ================================================= */}{" "}
-        <p className="property-location">
-          {" "}
-          <MapPin size={15} />{" "}
-          <span>
-            {" "}
-            {[property.city, property.state].filter(Boolean).join(", ") ||
-              "Location not available"}{" "}
-          </span>{" "}
-        </p>{" "}
-        {/* ================================================= UNIT SUMMARY ================================================= */}{" "}
-        <div className="property-unit-summary">
-          {" "}
-          <div className="property-summary-item">
-            {" "}
-            <div className="property-summary-icon">
-              {" "}
-              <Home size={17} />{" "}
-            </div>{" "}
-            <div>
-              {" "}
-              <strong> {totalUnits} </strong> <span> Total Units </span>{" "}
-            </div>{" "}
-          </div>{" "}
-          <div className="property-summary-item">
-            {" "}
-            <div className="property-summary-icon">
-              {" "}
-              <CheckCircle2 size={17} />{" "}
-            </div>{" "}
-            <div>
-              {" "}
-              <strong> {availableUnits} </strong> <span> Available </span>{" "}
-            </div>{" "}
-          </div>{" "}
-          <div className="property-summary-item">
-            {" "}
-            <div className="property-summary-icon">
-              {" "}
-              <Users size={17} />{" "}
-            </div>{" "}
-            <div>
-              {" "}
-              <strong> {occupiedUnits} </strong> <span> Occupied </span>{" "}
-            </div>{" "}
-          </div>{" "}
-        </div>{" "}
-        {/* ================================================= UNIT STATUS ================================================= */}{" "}
-        {(maintenanceUnits > 0 || totalUnits > 0) && (
-          <div className="property-unit-status">
-            {" "}
-            <span> {availableUnits} Available </span>{" "}
-            <span> {occupiedUnits} Occupied </span>{" "}
-            {maintenanceUnits > 0 && (
-              <span> {maintenanceUnits} Maintenance </span>
-            )}{" "}
-          </div>
-        )}{" "}
-        {/* ================================================= UNIT DETAILS ================================================= */}{" "}
-        <div className="property-unit-details">
-          {" "}
-          <div className="property-detail-row">
-            {" "}
-            <span>
-              {" "}
-              <IndianRupee size={15} /> Monthly Rent{" "}
-            </span>{" "}
-            <strong> {formatRentRange()} </strong>{" "}
-          </div>{" "}
-          <div className="property-detail-row">
-            {" "}
-            <span>
-              {" "}
-              <BedDouble size={15} /> Configuration{" "}
-            </span>{" "}
-            <strong> {formatBedroomRange()} </strong>{" "}
-          </div>{" "}
-          <div className="property-detail-row">
-            {" "}
-            <span>
-              {" "}
-              <Ruler size={15} /> Area{" "}
-            </span>{" "}
-            <strong> {formatAreaRange()} </strong>{" "}
-          </div>{" "}
-        </div>{" "}
-        {/* ================================================= ACTIONS ================================================= */}{" "}
-        <div className="property-card-actions">
-          {" "}
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => navigate(`/properties/${property.id}`)}
-          >
-            {" "}
-            View Property{" "}
-          </button>{" "}
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => navigate(`/properties/${property.id}/units`)}
-          >
-            {" "}
-            Manage Units{" "}
-          </button>{" "}
-        </div>{" "}
-      </div>{" "}
-    </article>
-  );
+
+    const amount = Number(value);
+
+    return Number.isFinite(amount)
+        ? `₹${currencyFormatter.format(amount)}`
+        : null;
 };
-export default PropertyCard;
+
+const formatRange = (min, max, formatter, fallback) => {
+    if (
+        min === null ||
+        min === undefined ||
+        max === null ||
+        max === undefined ||
+        min === "" ||
+        max === ""
+    ) {
+        return fallback;
+    }
+
+    const formattedMin = formatter(min);
+    const formattedMax = formatter(max);
+
+    if (!formattedMin || !formattedMax) {
+        return fallback;
+    }
+
+    return Number(min) === Number(max)
+        ? formattedMin
+        : `${formattedMin} – ${formattedMax}`;
+};
+
+const getPropertyStatus = (status) => {
+    const normalizedStatus = String(status || "ACTIVE").toUpperCase();
+
+    const statusConfig = {
+        OCCUPIED: {
+            label: "Occupied",
+            className: "badge-occupied",
+        },
+        AVAILABLE: {
+            label: "Available",
+            className: "badge-available",
+        },
+        MAINTENANCE: {
+            label: "Maintenance",
+            className: "badge-maintenance",
+        },
+        INACTIVE: {
+            label: "Inactive",
+            className: "badge-inactive",
+        },
+        ACTIVE: {
+            label: "Active",
+            className: "badge-default",
+        },
+    };
+
+    return (
+        statusConfig[normalizedStatus] || {
+            label: normalizedStatus.replaceAll("_", " "),
+            className: "badge-default",
+        }
+    );
+};
+
+const PropertyCard = ({ property }) => {
+    const navigate = useNavigate();
+
+    const propertyId = property?.id;
+
+    const totalUnits = Number(property?.totalUnits) || 0;
+    const availableUnits = Number(property?.availableUnits) || 0;
+    const occupiedUnits = Number(property?.occupiedUnits) || 0;
+    const maintenanceUnits = Number(property?.maintenanceUnits) || 0;
+
+    const status = getPropertyStatus(property?.status);
+
+    const location =
+        [property?.city, property?.state]
+            .filter(Boolean)
+            .join(", ") || "Location not available";
+
+    const rentRange = formatRange(
+        property?.minRent,
+        property?.maxRent,
+        formatCurrency,
+        "Rent not set"
+    );
+
+    const bedroomRange = formatRange(
+        property?.minBedrooms,
+        property?.maxBedrooms,
+        (value) => {
+            const bedrooms = Number(value);
+
+            return Number.isFinite(bedrooms)
+                ? `${bedrooms} BHK`
+                : null;
+        },
+        "Not specified"
+    );
+
+    const areaRange = formatRange(
+        property?.minArea,
+        property?.maxArea,
+        (value) => {
+            const area = Number(value);
+
+            return Number.isFinite(area)
+                ? `${numberFormatter.format(area)} sq.ft`
+                : null;
+        },
+        "Not specified"
+    );
+
+    const handleViewProperty = useCallback(() => {
+        if (propertyId == null) return;
+        navigate(`/properties/${propertyId}`);
+    }, [navigate, propertyId]);
+
+    const handleManageUnits = useCallback(() => {
+        if (propertyId == null) return;
+        navigate(`/properties/${propertyId}/units`);
+    }, [navigate, propertyId]);
+
+    return (
+        <article className="property-card">
+            {/* Property visual header */}
+            <div className="property-card-image">
+                <div className="property-image-decoration">
+                    <Building2 size={38} strokeWidth={1.5} />
+                </div>
+
+                <span
+                    className={`property-status ${status.className}`}
+                    aria-label={`Property status: ${status.label}`}
+                >
+                    <span className="property-status-dot" />
+                    {status.label}
+                </span>
+
+                <span className="property-image-caption">
+                    {property?.propertyType || "Property"}
+                </span>
+            </div>
+
+            {/* Property information */}
+            <div className="property-card-content">
+                <div className="property-card-header">
+                    <div className="property-card-title">
+                        <h3 title={property?.propertyName || "Unnamed Property"}>
+                            {property?.propertyName || "Unnamed Property"}
+                        </h3>
+
+                        <span className="property-type">
+                            {property?.propertyType || "Property"}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Location */}
+                <p className="property-location" title={location}>
+                    <MapPin size={15} />
+                    <span>{location}</span>
+                </p>
+
+                {/* Unit statistics */}
+                <div
+                    className="property-unit-summary"
+                    aria-label="Unit summary"
+                >
+                    <div className="property-summary-item">
+                        <div className="property-summary-icon total-icon">
+                            <Home size={16} />
+                        </div>
+
+                        <div className="property-summary-value">
+                            <strong>{totalUnits}</strong>
+                            <span>Total Units</span>
+                        </div>
+                    </div>
+
+                    <div className="property-summary-item">
+                        <div className="property-summary-icon available-icon">
+                            <CheckCircle2 size={16} />
+                        </div>
+
+                        <div className="property-summary-value">
+                            <strong>{availableUnits}</strong>
+                            <span>Available</span>
+                        </div>
+                    </div>
+
+                    <div className="property-summary-item">
+                        <div className="property-summary-icon occupied-icon">
+                            <Users size={16} />
+                        </div>
+
+                        <div className="property-summary-value">
+                            <strong>{occupiedUnits}</strong>
+                            <span>Occupied</span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Unit status breakdown */}
+                {(totalUnits > 0 || maintenanceUnits > 0) && (
+                    <div
+                        className="property-unit-status"
+                        aria-label="Unit availability breakdown"
+                    >
+                        <span className="unit-status-item available">
+                            <i />
+                            {availableUnits} Available
+                        </span>
+
+                        <span className="unit-status-item occupied">
+                            <i />
+                            {occupiedUnits} Occupied
+                        </span>
+
+                        {maintenanceUnits > 0 && (
+                            <span className="unit-status-item maintenance">
+                                <i />
+                                {maintenanceUnits} Maintenance
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {/* Property details */}
+                <div className="property-unit-details">
+                    <div className="property-detail-row">
+                        <span className="property-detail-label">
+                            <IndianRupee size={15} />
+                            Monthly Rent
+                        </span>
+
+                        <strong title={rentRange}>{rentRange}</strong>
+                    </div>
+
+                    <div className="property-detail-row">
+                        <span className="property-detail-label">
+                            <BedDouble size={15} />
+                            Configuration
+                        </span>
+
+                        <strong>{bedroomRange}</strong>
+                    </div>
+
+                    <div className="property-detail-row">
+                        <span className="property-detail-label">
+                            <Ruler size={15} />
+                            Area
+                        </span>
+
+                        <strong>{areaRange}</strong>
+                    </div>
+                </div>
+
+                {/* Actions */}
+                <div className="property-card-actions">
+                    <button
+                        type="button"
+                        className="property-view-btn"
+                        onClick={handleViewProperty}
+                        disabled={propertyId == null}
+                    >
+                        View Property
+                        <ArrowUpRight size={15} />
+                    </button>
+
+                    <button
+                        type="button"
+                        className="property-manage-btn"
+                        onClick={handleManageUnits}
+                        disabled={propertyId == null}
+                    >
+                        <Wrench size={15} />
+                        Manage Units
+                    </button>
+                </div>
+            </div>
+        </article>
+    );
+};
+
+export default memo(PropertyCard);

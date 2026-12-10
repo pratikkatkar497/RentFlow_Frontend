@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getOwnerReport } from "../../../services/ownerReportService";
 import "./OwnerReports.css";
 
@@ -18,7 +19,10 @@ const getCurrentMonthRange = () => {
     };
 };
 
-const numberValue = (value) => Number(value) || 0;
+const numberValue = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+};
 
 const formatNumber = (value) =>
     new Intl.NumberFormat("en-IN", {
@@ -46,7 +50,37 @@ const formatDisplayDate = (value) => {
           });
 };
 
+const getErrorMessage = (err) => {
+    const status = err?.response?.status;
+
+    if (status === 401) {
+        return "Your session has expired. Please log in again.";
+    }
+
+    if (status === 403) {
+        return "You don't have permission to access these reports.";
+    }
+
+    return (
+        err?.response?.data?.message ||
+        "Unable to load reports. Please try again."
+    );
+};
+
+const escapeCsv = (value) => {
+    let text = String(value ?? "");
+
+    // Prevent spreadsheet formula execution for text values.
+    if (/^[\s]*[=+\-@]/.test(text)) {
+        text = `'${text}`;
+    }
+
+    return `"${text.replace(/"/g, '""')}"`;
+};
+
 const downloadCsv = (report) => {
+    if (!report) return;
+
     const rows = [
         ["RentFlow Owner Report"],
         ["Report start date", report.startDate],
@@ -80,16 +114,14 @@ const downloadCsv = (report) => {
         ["Maintenance collections", "Overdue (INR)", report.maintenanceOverdueAmount],
     ];
 
-    const escapeCsv = (value) => {
-        const text = String(value ?? "");
-        return `"${text.replace(/"/g, '""')}"`;
-    };
-
     const csv =
         "\uFEFF" +
         rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csv], {
+        type: "text/csv;charset=utf-8;",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
@@ -132,7 +164,6 @@ const LegendItem = ({ color, label, value, suffix = "" }) => (
             <i style={{ background: color }} />
             {label}
         </span>
-
         <strong>
             {formatNumber(value)}
             {suffix}
@@ -145,7 +176,10 @@ const DonutChart = ({ segments, total, centerLabel, centerValue }) => {
 
     const gradient = segments.map((segment) => {
         const start = current;
-        current += total > 0 ? (numberValue(segment.value) / total) * 100 : 0;
+        current +=
+            total > 0
+                ? (numberValue(segment.value) / total) * 100
+                : 0;
 
         return `${segment.color} ${start}% ${current}%`;
     });
@@ -177,7 +211,10 @@ const DonutChart = ({ segments, total, centerLabel, centerValue }) => {
     );
 };
 
-const HorizontalBarChart = ({ items, valueFormatter = formatNumber }) => {
+const HorizontalBarChart = ({
+    items,
+    valueFormatter = formatNumber,
+}) => {
     const max = Math.max(
         ...items.map((item) => numberValue(item.value)),
         0
@@ -217,10 +254,14 @@ const OwnerReports = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const requestIdRef = useRef(0);
+    const mountedRef = useRef(false);
+
     const loadReport = useCallback(async () => {
+        const requestId = ++requestIdRef.current;
+
         setLoading(true);
         setError("");
-        setReport(null);
 
         try {
             const response = await getOwnerReport(
@@ -228,8 +269,17 @@ const OwnerReports = () => {
                 appliedRange.endDate
             );
 
+            if (
+                !mountedRef.current ||
+                requestId !== requestIdRef.current
+            ) {
+                return;
+            }
+
             if (!response?.success || !response?.data) {
-                setError(response?.message || "Unable to load your report.");
+                setError(
+                    response?.message || "Unable to load your report."
+                );
                 return;
             }
 
@@ -237,25 +287,32 @@ const OwnerReports = () => {
         } catch (err) {
             console.error("Owner reports error:", err);
 
-            const status = err.response?.status;
-
-            if (status === 401) {
-                setError("Your session has expired. Please log in again.");
-            } else if (status === 403) {
-                setError("You don't have permission to access these reports.");
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                        "Unable to load reports. Please try again."
-                );
+            if (
+                !mountedRef.current ||
+                requestId !== requestIdRef.current
+            ) {
+                return;
             }
+
+            setError(getErrorMessage(err));
         } finally {
-            setLoading(false);
+            if (
+                mountedRef.current &&
+                requestId === requestIdRef.current
+            ) {
+                setLoading(false);
+            }
         }
     }, [appliedRange]);
 
     useEffect(() => {
+        mountedRef.current = true;
         loadReport();
+
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+        };
     }, [loadReport]);
 
     const updateDate = (field, value) => {
@@ -263,6 +320,7 @@ const OwnerReports = () => {
             ...current,
             [field]: value,
         }));
+        setError("");
     };
 
     const applyFilters = (event) => {
@@ -278,11 +336,174 @@ const OwnerReports = () => {
             return;
         }
 
+        if (draftRange.endDate > formatDate(new Date())) {
+            setError("The report end date cannot be in the future.");
+            return;
+        }
+
         setError("");
         setAppliedRange({ ...draftRange });
     };
 
-    const printReport = () => window.print();
+    const resetFilters = () => {
+        const currentRange = getCurrentMonthRange();
+        setDraftRange(currentRange);
+        setAppliedRange(currentRange);
+        setError("");
+    };
+
+    const printReport = () => {
+        if (report && !loading) {
+            window.print();
+        }
+    };
+
+    const unitTotal = useMemo(
+        () =>
+            numberValue(report?.occupiedUnits) +
+            numberValue(report?.vacantUnits) +
+            numberValue(report?.maintenanceUnits) +
+            numberValue(report?.inactiveUnits),
+        [report]
+    );
+
+    const leaseTotal = useMemo(
+        () =>
+            numberValue(report?.activeLeases) +
+            numberValue(report?.expiredLeases) +
+            numberValue(report?.terminatedLeases),
+        [report]
+    );
+
+    const financialSections = useMemo(() => {
+        if (!report) return [];
+
+        return [
+            {
+                key: "rent",
+                title: "Rent collection",
+                description:
+                    "Rental payments only. Security deposits are excluded.",
+                items: [
+                    {
+                        label: "Paid",
+                        value: numberValue(report.rentPaidAmount),
+                        color: "#268566",
+                    },
+                    {
+                        label: "Pending",
+                        value: numberValue(report.rentPendingAmount),
+                        color: "#e3a33c",
+                    },
+                    {
+                        label: "Overdue",
+                        value: numberValue(report.rentOverdueAmount),
+                        color: "#dc626a",
+                    },
+                ],
+            },
+            {
+                key: "deposit",
+                title: "Security deposits",
+                description:
+                    "Security deposit payments recorded against leases.",
+                items: [
+                    {
+                        label: "Paid",
+                        value: numberValue(report.securityDepositPaidAmount),
+                        color: "#268566",
+                    },
+                    {
+                        label: "Pending",
+                        value: numberValue(report.securityDepositPendingAmount),
+                        color: "#e3a33c",
+                    },
+                    {
+                        label: "Overdue",
+                        value: numberValue(report.securityDepositOverdueAmount),
+                        color: "#dc626a",
+                    },
+                ],
+            },
+            {
+                key: "maintenance",
+                title: "Maintenance collections",
+                description: "Maintenance-related payments only.",
+                items: [
+                    {
+                        label: "Paid",
+                        value: numberValue(report.maintenancePaidAmount),
+                        color: "#268566",
+                    },
+                    {
+                        label: "Pending",
+                        value: numberValue(report.maintenancePendingAmount),
+                        color: "#e3a33c",
+                    },
+                    {
+                        label: "Overdue",
+                        value: numberValue(report.maintenanceOverdueAmount),
+                        color: "#dc626a",
+                    },
+                ],
+            },
+        ];
+    }, [report]);
+
+    const unitSegments = useMemo(
+        () => [
+            {
+                label: "Occupied",
+                value: report?.occupiedUnits,
+                color: "#268566",
+            },
+            {
+                label: "Vacant",
+                value: report?.vacantUnits,
+                color: "#5572d8",
+            },
+            {
+                label: "Maintenance",
+                value: report?.maintenanceUnits,
+                color: "#e3a33c",
+            },
+            {
+                label: "Inactive",
+                value: report?.inactiveUnits,
+                color: "#9aa4b5",
+            },
+        ],
+        [report]
+    );
+
+    const leaseSegments = useMemo(
+        () => [
+            {
+                label: "Active",
+                value: report?.activeLeases,
+                color: "#268566",
+            },
+            {
+                label: "Expired",
+                value: report?.expiredLeases,
+                color: "#e3a33c",
+            },
+            {
+                label: "Terminated",
+                value: report?.terminatedLeases,
+                color: "#dc626a",
+            },
+        ],
+        [report]
+    );
+
+    const occupancyRate = Math.min(
+        100,
+        Math.max(0, numberValue(report?.occupancyRate))
+    );
+
+    const reportStartDate = report?.startDate || appliedRange.startDate;
+    const reportEndDate = report?.endDate || appliedRange.endDate;
 
     if (loading && !report) {
         return (
@@ -295,93 +516,6 @@ const OwnerReports = () => {
             </main>
         );
     }
-
-    const occupancyRate = Math.min(
-        100,
-        Math.max(0, numberValue(report?.occupancyRate))
-    );
-
-    const unitTotal =
-        numberValue(report?.occupiedUnits) +
-        numberValue(report?.vacantUnits) +
-        numberValue(report?.maintenanceUnits) +
-        numberValue(report?.inactiveUnits);
-
-    const leaseTotal =
-        numberValue(report?.activeLeases) +
-        numberValue(report?.expiredLeases) +
-        numberValue(report?.terminatedLeases);
-
-    // Rent payment totals
-    const rentPaid = numberValue(report?.rentPaidAmount);
-    const rentPending = numberValue(report?.rentPendingAmount);
-    const rentOverdue = numberValue(report?.rentOverdueAmount);
-
-    // Security deposit totals
-    const depositPaid = numberValue(report?.securityDepositPaidAmount);
-    const depositPending = numberValue(report?.securityDepositPendingAmount);
-    const depositOverdue = numberValue(report?.securityDepositOverdueAmount);
-
-    // Maintenance payment totals
-    const maintenancePaid = numberValue(report?.maintenancePaidAmount);
-    const maintenancePending = numberValue(report?.maintenancePendingAmount);
-    const maintenanceOverdue = numberValue(report?.maintenanceOverdueAmount);
-
-    const financialSections = [
-        {
-            key: "rent",
-            title: "Rent collection",
-            description:
-                "Rental payments only. Security deposits are excluded.",
-            items: [
-                { label: "Paid", value: rentPaid, color: "#268566" },
-                { label: "Pending", value: rentPending, color: "#e3a33c" },
-                { label: "Overdue", value: rentOverdue, color: "#dc626a" },
-            ],
-        },
-        {
-            key: "deposit",
-            title: "Security deposits",
-            description:
-                "Security deposit payments recorded against leases.",
-            items: [
-                { label: "Paid", value: depositPaid, color: "#268566" },
-                { label: "Pending", value: depositPending, color: "#e3a33c" },
-                { label: "Overdue", value: depositOverdue, color: "#dc626a" },
-            ],
-        },
-        {
-            key: "maintenance",
-            title: "Maintenance collections",
-            description: "Maintenance-related payments only.",
-            items: [
-                { label: "Paid", value: maintenancePaid, color: "#268566" },
-                { label: "Pending", value: maintenancePending, color: "#e3a33c" },
-                { label: "Overdue", value: maintenanceOverdue, color: "#dc626a" },
-            ],
-        },
-    ];
-
-    const unitSegments = [
-        { label: "Occupied", value: report?.occupiedUnits, color: "#268566" },
-        { label: "Vacant", value: report?.vacantUnits, color: "#5572d8" },
-        {
-            label: "Maintenance",
-            value: report?.maintenanceUnits,
-            color: "#e3a33c",
-        },
-        { label: "Inactive", value: report?.inactiveUnits, color: "#9aa4b5" },
-    ];
-
-    const leaseSegments = [
-        { label: "Active", value: report?.activeLeases, color: "#268566" },
-        { label: "Expired", value: report?.expiredLeases, color: "#e3a33c" },
-        {
-            label: "Terminated",
-            value: report?.terminatedLeases,
-            color: "#dc626a",
-        },
-    ];
 
     return (
         <main className="owner-reports-page">
@@ -407,7 +541,8 @@ const OwnerReports = () => {
                         onClick={() => downloadCsv(report)}
                         disabled={!report || loading}
                     >
-                        <span aria-hidden="true">⇩</span> Download CSV
+                        <span aria-hidden="true">⇩</span>
+                        Download CSV
                     </button>
 
                     <button
@@ -416,7 +551,8 @@ const OwnerReports = () => {
                         onClick={printReport}
                         disabled={!report || loading}
                     >
-                        <span aria-hidden="true">▤</span> Export PDF
+                        <span aria-hidden="true">▤</span>
+                        Export PDF
                     </button>
                 </div>
             </header>
@@ -425,7 +561,7 @@ const OwnerReports = () => {
                 className="report-filter-panel no-print"
                 onSubmit={applyFilters}
             >
-                <div>
+                <div className="report-filter-copy">
                     <h2>Reporting period</h2>
                     <p>Select the dates used to calculate payment totals.</p>
                 </div>
@@ -463,7 +599,16 @@ const OwnerReports = () => {
                         className="report-button report-button--primary"
                         disabled={loading}
                     >
-                        Apply filters
+                        {loading ? "Loading…" : "Apply filters"}
+                    </button>
+
+                    <button
+                        type="button"
+                        className="report-button report-button--secondary"
+                        onClick={resetFilters}
+                        disabled={loading}
+                    >
+                        Reset
                     </button>
                 </div>
             </form>
@@ -481,79 +626,126 @@ const OwnerReports = () => {
                         onClick={loadReport}
                         disabled={loading}
                     >
-                        Retry
+                        {loading ? "Retrying…" : "Try again"}
                     </button>
                 </div>
             )}
 
             {loading && report && (
-                <p className="report-refreshing no-print" role="status">
-                    Refreshing report…
-                </p>
+                <div className="report-refreshing no-print" role="status">
+                    <span className="report-refresh-dot" />
+                    Updating report for the selected period…
+                </div>
             )}
 
-            {report && !error && (
+            {!report && !loading && (
+                <section className="report-empty-state">
+                    <div className="report-empty-icon" aria-hidden="true">
+                        ▤
+                    </div>
+                    <h2>No report data available</h2>
+                    <p>
+                        We couldn't find report data for this period. Try
+                        another date range or refresh the report.
+                    </p>
+                    <button
+                        type="button"
+                        className="report-button report-button--primary"
+                        onClick={loadReport}
+                    >
+                        Refresh report
+                    </button>
+                </section>
+            )}
+
+            {report && (
                 <div className="reports-content">
                     <div className="report-meta">
                         <div>
                             <span>REPORTING PERIOD</span>
                             <strong>
-                                {formatDisplayDate(report.startDate)} —{" "}
-                                {formatDisplayDate(report.endDate)}
+                                {formatDisplayDate(reportStartDate)} —{" "}
+                                {formatDisplayDate(reportEndDate)}
                             </strong>
                         </div>
 
                         <div className="report-meta__generated">
-                            <span>GENERATED</span>
+                            <span>REPORT STATUS</span>
                             <strong>
-                                {formatDisplayDate(formatDate(new Date()))}
+                                {loading ? "Updating…" : "Latest available data"}
                             </strong>
                         </div>
                     </div>
 
                     <SectionHeading
-                        eyebrow="AT A GLANCE"
-                        title="Portfolio overview"
-                        description="A snapshot of your current property portfolio."
+                        eyebrow="PORTFOLIO OVERVIEW"
+                        title="Your property performance"
+                        description="A quick overview of your properties, units, occupancy, and rental income."
                     />
 
                     <div className="report-metric-grid">
                         <MetricCard
-                            label="Total properties"
+                            label="Total Properties"
                             value={formatNumber(report.totalProperties)}
+                            caption="Properties under management"
                             icon="⌂"
                             tone="blue"
                         />
 
                         <MetricCard
-                            label="Total units"
+                            label="Total Units"
                             value={formatNumber(report.totalUnits)}
+                            caption={`${formatNumber(occupancyRate)}% occupancy rate`}
                             icon="▦"
                             tone="violet"
                         />
 
                         <MetricCard
-                            label="Occupancy rate"
-                            value={`${occupancyRate.toFixed(1)}%`}
-                            caption={`${formatNumber(
-                                report.occupiedUnits
-                            )} of ${formatNumber(report.totalUnits)} units occupied`}
-                            icon="%"
+                            label="Total Tenants"
+                            value={formatNumber(report.totalTenants)}
+                            caption="Tenants in your portfolio"
+                            icon="♙"
                             tone="green"
                         />
 
                         <MetricCard
-                            label="Monthly rent"
+                            label="Monthly Rent"
                             value={formatCurrency(report.monthlyRent)}
-                            caption="Combined rent from active leases"
+                            caption="Recorded monthly rental value"
                             icon="₹"
-                            tone="blue"
+                            tone="amber"
                         />
                     </div>
 
+                    <div className="report-occupancy-card">
+                        <div className="report-occupancy-heading">
+                            <div>
+                                <span>UNIT OCCUPANCY</span>
+                                <h3>Portfolio occupancy rate</h3>
+                            </div>
+                            <strong>{formatNumber(occupancyRate)}%</strong>
+                        </div>
+
+                        <div
+                            className="report-occupancy-track"
+                            role="progressbar"
+                            aria-label="Unit occupancy rate"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow={occupancyRate}
+                        >
+                            <span style={{ width: `${occupancyRate}%` }} />
+                        </div>
+
+                        <p>
+                            {formatNumber(report.occupiedUnits)} occupied out
+                            of {formatNumber(report.totalUnits)} total units.
+                        </p>
+                    </div>
+
                     <SectionHeading
-                        eyebrow="PROPERTY & TENANCY"
-                        title="Portfolio analytics"
+                        eyebrow="PORTFOLIO ANALYTICS"
+                        title="Units and lease distribution"
                         description="Understand how your units and leases are distributed."
                     />
 
@@ -564,7 +756,6 @@ const OwnerReports = () => {
                                     <h3>Unit occupancy</h3>
                                     <p>Distribution by current unit status</p>
                                 </div>
-
                                 <span className="report-panel__badge">
                                     {formatNumber(unitTotal)} units
                                 </span>
@@ -595,7 +786,6 @@ const OwnerReports = () => {
                                     <h3>Lease status</h3>
                                     <p>Lease records by current status</p>
                                 </div>
-
                                 <span className="report-panel__badge">
                                     {formatNumber(leaseTotal)} leases
                                 </span>
@@ -617,22 +807,11 @@ const OwnerReports = () => {
                                         />
                                     ))}
 
-                                    <div className="report-legend-item">
-                                        <span className="report-legend-item__label">
-                                            <i
-                                                style={{
-                                                    background: "#5572d8",
-                                                }}
-                                            />
-                                            Expiring in 30 days
-                                        </span>
-
-                                        <strong>
-                                            {formatNumber(
-                                                report.upcomingExpirations
-                                            )}
-                                        </strong>
-                                    </div>
+                                    <LegendItem
+                                        label="Expiring in 30 days"
+                                        color="#5572d8"
+                                        value={report.upcomingExpirations}
+                                    />
                                 </div>
                             </div>
                         </section>
@@ -674,7 +853,6 @@ const OwnerReports = () => {
                                                 key={item.label}
                                             >
                                                 <span>{item.label}</span>
-
                                                 <strong
                                                     className={`payment-value payment-value--${item.label.toLowerCase()}`}
                                                 >
@@ -696,8 +874,8 @@ const OwnerReports = () => {
                     <p className="report-financial-note">
                         Paid payments are included according to their payment
                         date. Pending and overdue payments are included
-                        according to their due date. Each payment is classified
-                        by its payment type.
+                        according to their due date. Each payment is
+                        classified by its payment type.
                     </p>
 
                     <SectionHeading
@@ -707,81 +885,77 @@ const OwnerReports = () => {
                     />
 
                     <section className="report-panel report-table-panel">
-                        <table className="report-table">
-                            <thead>
-                                <tr>
-                                    <th>Category</th>
-                                    <th>Metric</th>
-                                    <th className="report-table__number">
-                                        Value
-                                    </th>
-                                </tr>
-                            </thead>
+                        <div className="report-table-scroll">
+                            <table className="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>Category</th>
+                                        <th>Metric</th>
+                                        <th className="report-table__number">
+                                            Value
+                                        </th>
+                                    </tr>
+                                </thead>
 
-                            <tbody>
-                                <tr>
-                                    <td>Units</td>
-                                    <td>Vacant units</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.vacantUnits)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Units</td>
-                                    <td>Maintenance units</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.maintenanceUnits)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Units</td>
-                                    <td>Inactive units</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.inactiveUnits)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Tenants</td>
-                                    <td>Total tenants</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.totalTenants)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Leases</td>
-                                    <td>Active leases</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.activeLeases)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Leases</td>
-                                    <td>Expired leases</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.expiredLeases)}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>Leases</td>
-                                    <td>Terminated leases</td>
-                                    <td className="report-table__number">
-                                        {formatNumber(report.terminatedLeases)}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                                <tbody>
+                                    <tr>
+                                        <td>Units</td>
+                                        <td>Vacant units</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.vacantUnits)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Units</td>
+                                        <td>Maintenance units</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.maintenanceUnits)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Units</td>
+                                        <td>Inactive units</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.inactiveUnits)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Tenants</td>
+                                        <td>Total tenants</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.totalTenants)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Leases</td>
+                                        <td>Active leases</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.activeLeases)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Leases</td>
+                                        <td>Expired leases</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.expiredLeases)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Leases</td>
+                                        <td>Terminated leases</td>
+                                        <td className="report-table__number">
+                                            {formatNumber(report.terminatedLeases)}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </section>
 
                     <footer className="report-footer">
                         <span>RentFlow · Owner Analytics Report</span>
                         <span>
-                            Period: {report.startDate} to {report.endDate}
+                            Period: {reportStartDate} to {reportEndDate}
                         </span>
                     </footer>
                 </div>

@@ -1,3 +1,4 @@
+
 import api from "./api";
 
 export const getTenants = async () => {
@@ -27,4 +28,13 @@ export const updateTenant = async (tenantId, tenantData) => {
 export const deactivateTenant = async (id) => {
     const response = await api.patch(`/tenants/${id}/deactivate`);
     return response.data;
+};
+
+/**
+ * Fetch the authenticated tenant's own profile.
+ * Includes assigned property and unit information.
+ */
+export const getMyTenantProfile = async (config = {}) => {
+    const response = await api.get("/tenants/me", config);
+    return response?.data?.data ?? response?.data ?? response;
 };

@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -38,6 +39,9 @@ const getErrorMessage = (error, fallback) =>
 const CreateProperty = () => {
   const navigate = useNavigate();
 
+  const submittingRef = useRef(false);
+  const requestingIdsRef = useRef(new Set());
+
   const [formData, setFormData] = useState(initialFormData);
   const [saving, setSaving] = useState(false);
   const [submitStage, setSubmitStage] = useState("");
@@ -45,13 +49,11 @@ const CreateProperty = () => {
   const [fieldErrors, setFieldErrors] = useState({});
 
   const [candidates, setCandidates] = useState([]);
-  const [requestingPropertyId, setRequestingPropertyId] =
-    useState(null);
-
+  const [requestingProperties, setRequestingProperties] = useState({});
   const [requestSuccess, setRequestSuccess] = useState({});
   const [requestErrors, setRequestErrors] = useState({});
 
-  const handleChange = (event) => {
+  const handleChange = useCallback((event) => {
     const { name, value } = event.target;
 
     setFormData((previous) => ({
@@ -59,22 +61,29 @@ const CreateProperty = () => {
       [name]: value,
     }));
 
-    setFieldErrors((previous) => ({
-      ...previous,
-      [name]: "",
-    }));
+    setFieldErrors((previous) => {
+      if (!previous[name]) return previous;
+
+      return {
+        ...previous,
+        [name]: "",
+      };
+    });
 
     setError("");
     setCandidates([]);
     setRequestSuccess({});
     setRequestErrors({});
-  };
+  }, []);
 
-  const validateForm = () => {
+  const validateForm = useCallback(() => {
     const errors = {};
 
     if (!formData.propertyName.trim()) {
       errors.propertyName = "Property name is required.";
+    } else if (formData.propertyName.trim().length > 150) {
+      errors.propertyName =
+        "Property name cannot exceed 150 characters.";
     }
 
     if (!formData.propertyType) {
@@ -105,151 +114,191 @@ const CreateProperty = () => {
     setFieldErrors(errors);
 
     return Object.keys(errors).length === 0;
-  };
+  }, [formData]);
 
-  const buildPayload = () => ({
-    propertyName: formData.propertyName.trim(),
-    description: formData.description.trim(),
-    propertyType: formData.propertyType,
-    addressLine1: formData.addressLine1.trim(),
-    addressLine2: formData.addressLine2.trim(),
-    city: formData.city.trim(),
-    state: formData.state.trim(),
-    country: formData.country.trim(),
-    postalCode: formData.postalCode.trim(),
-  });
+  const buildPayload = useCallback(
+    () => ({
+      propertyName: formData.propertyName.trim(),
+      description: formData.description.trim(),
+      propertyType: formData.propertyType,
+      addressLine1: formData.addressLine1.trim(),
+      addressLine2: formData.addressLine2.trim(),
+      city: formData.city.trim(),
+      state: formData.state.trim(),
+      country: formData.country.trim(),
+      postalCode: formData.postalCode.trim(),
+    }),
+    [formData]
+  );
 
   /*
-   * STEP 1:
-   * Validate the form.
+   * Property creation workflow:
    *
-   * STEP 2:
-   * Search for an existing physical property.
+   * 1. Validate the form.
+   * 2. Check for an existing physical property.
+   * 3. Display matching properties if found.
+   * 4. Create a property only when no matches exist.
    *
-   * STEP 3:
-   * If a match exists, display it and stop.
-   *
-   * STEP 4:
-   * Create a property only if no matches exist.
-   *
-   * If duplicate discovery fails, do not create a property.
+   * A duplicate-check failure must never fall through
+   * to property creation.
    */
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = useCallback(
+    async (event) => {
+      event.preventDefault();
 
-    setError("");
-    setCandidates([]);
-    setRequestSuccess({});
-    setRequestErrors({});
+      if (submittingRef.current) return;
 
-    if (!validateForm()) {
-      return;
-    }
+      setError("");
+      setCandidates([]);
+      setRequestSuccess({});
+      setRequestErrors({});
 
-    setSaving(true);
+      if (!validateForm()) return;
 
-    try {
-      const payload = buildPayload();
+      submittingRef.current = true;
+      setSaving(true);
 
-      setSubmitStage("Checking address...");
+      try {
+        const payload = buildPayload();
 
-      const duplicateResult =
-        await checkPropertyDuplicate(payload);
+        setSubmitStage("Checking address...");
 
-      const matches = Array.isArray(
-        duplicateResult?.candidates,
-      )
-        ? duplicateResult.candidates
-        : [];
+        const duplicateResult =
+          await checkPropertyDuplicate(payload);
 
-      // Existing property found: do not create a duplicate.
-      if (matches.length > 0) {
-        setCandidates(matches);
+        const matches = Array.isArray(
+          duplicateResult?.candidates
+        )
+          ? duplicateResult.candidates
+          : [];
+
+        if (matches.length > 0) {
+          setCandidates(matches);
+          return;
+        }
+
+        setSubmitStage("Creating property...");
+
+        const property = await createProperty(payload);
+
+        if (!property?.id) {
+          throw new Error(
+            "Invalid property response received from server."
+          );
+        }
+
+        navigate(`/properties/${property.id}`, {
+          replace: true,
+        });
+      } catch (submitError) {
+        console.error(
+          "Property discovery/creation failed:",
+          submitError
+        );
+
+        setError(
+          getErrorMessage(
+            submitError,
+            "Unable to check the address or create the property. Please try again."
+          )
+        );
+      } finally {
+        submittingRef.current = false;
+        setSaving(false);
         setSubmitStage("");
+      }
+    },
+    [buildPayload, navigate, validateForm]
+  );
+
+  /*
+   * Request access to an existing physical property.
+   * Requests are tracked independently by property ID.
+   */
+  const handleRequestAccess = useCallback(
+    async (candidate) => {
+      const propertyId = candidate?.propertyId;
+
+      if (
+        !propertyId ||
+        requestingIdsRef.current.has(propertyId) ||
+        requestSuccess[propertyId]
+      ) {
         return;
       }
 
-      // No matching property: create a new record.
-      setSubmitStage("Creating property...");
+      requestingIdsRef.current.add(propertyId);
 
-      const property = await createProperty(payload);
-
-      if (!property?.id) {
-        throw new Error(
-          "Invalid property response received from server.",
-        );
-      }
-
-      navigate(`/properties/${property.id}`, {
-        replace: true,
-      });
-    } catch (submitError) {
-      console.error(
-        "Property discovery/creation failed:",
-        submitError,
-      );
-
-      setError(
-        getErrorMessage(
-          submitError,
-          "Unable to check the address or create the property. Please try again.",
-        ),
-      );
-    } finally {
-      setSaving(false);
-      setSubmitStage("");
-    }
-  };
-
-  /*
-   * Submit an access request for a matching property.
-   */
-  const handleRequestAccess = async (candidate) => {
-    const propertyId = candidate?.propertyId;
-
-    if (!propertyId) {
-      return;
-    }
-
-    setRequestingPropertyId(propertyId);
-
-    setRequestErrors((previous) => ({
-      ...previous,
-      [propertyId]: "",
-    }));
-
-    setRequestSuccess((previous) => ({
-      ...previous,
-      [propertyId]: "",
-    }));
-
-    try {
-      await requestPropertyAccess(
-        propertyId,
-        `Access requested from Add Property for ${formData.propertyName.trim()}.`,
-      );
-
-      setRequestSuccess((previous) => ({
+      setRequestingProperties((previous) => ({
         ...previous,
-        [propertyId]:
-          "Access request submitted. The property owner must approve it before your organization can manage authorized units.",
+        [propertyId]: true,
       }));
-    } catch (requestError) {
-      console.error(
-        "Property access request failed:",
-        requestError,
-      );
 
       setRequestErrors((previous) => ({
         ...previous,
-        [propertyId]: getErrorMessage(
-          requestError,
-          "Unable to submit the access request. Please try again.",
-        ),
+        [propertyId]: "",
       }));
-    } finally {
-      setRequestingPropertyId(null);
-    }
+
+      setRequestSuccess((previous) => ({
+        ...previous,
+        [propertyId]: "",
+      }));
+
+      try {
+        await requestPropertyAccess(
+          propertyId,
+          `Access requested from Add Property for ${formData.propertyName.trim()}.`
+        );
+
+        setRequestSuccess((previous) => ({
+          ...previous,
+          [propertyId]:
+            "Access request submitted. The property owner must approve it before your organization can manage authorized units.",
+        }));
+      } catch (requestError) {
+        console.error(
+          "Property access request failed:",
+          requestError
+        );
+
+        setRequestErrors((previous) => ({
+          ...previous,
+          [propertyId]: getErrorMessage(
+            requestError,
+            "Unable to submit the access request. Please try again."
+          ),
+        }));
+      } finally {
+        requestingIdsRef.current.delete(propertyId);
+
+        setRequestingProperties((previous) => ({
+          ...previous,
+          [propertyId]: false,
+        }));
+      }
+    },
+    [formData.propertyName, requestSuccess]
+  );
+
+  const handleBack = useCallback(() => {
+    if (saving) return;
+    navigate("/properties");
+  }, [navigate, saving]);
+
+  const renderFieldError = (fieldName) => {
+    const message = fieldErrors[fieldName];
+
+    if (!message) return null;
+
+    return (
+      <small
+        id={`${fieldName}-error`}
+        className="field-error"
+        role="alert"
+      >
+        {message}
+      </small>
+    );
   };
 
   return (
@@ -259,7 +308,7 @@ const CreateProperty = () => {
         <button
           type="button"
           className="create-property-back"
-          onClick={() => navigate("/properties")}
+          onClick={handleBack}
           disabled={saving}
         >
           <ArrowLeft size={18} />
@@ -291,7 +340,7 @@ const CreateProperty = () => {
         </div>
       )}
 
-      {/* POSSIBLE DUPLICATE RESULTS */}
+      {/* EXISTING PROPERTY MATCHES */}
       {candidates.length > 0 && (
         <section
           className="property-match-panel"
@@ -324,7 +373,10 @@ const CreateProperty = () => {
                 candidate.sameOrganization === true;
 
               const requestPending =
-                requestingPropertyId === propertyId;
+                Boolean(requestingProperties[propertyId]);
+
+              const requestSent =
+                Boolean(requestSuccess[propertyId]);
 
               return (
                 <article
@@ -382,10 +434,7 @@ const CreateProperty = () => {
                         onClick={() =>
                           handleRequestAccess(candidate)
                         }
-                        disabled={
-                          requestPending ||
-                          Boolean(requestSuccess[propertyId])
-                        }
+                        disabled={requestPending || requestSent}
                       >
                         {requestPending ? (
                           <>
@@ -395,7 +444,7 @@ const CreateProperty = () => {
                             />
                             Sending...
                           </>
-                        ) : requestSuccess[propertyId] ? (
+                        ) : requestSent ? (
                           <>
                             <CheckCircle2 size={16} />
                             Request Sent
@@ -444,6 +493,7 @@ const CreateProperty = () => {
       <form
         className="create-property-form"
         onSubmit={handleSubmit}
+        noValidate
       >
         {/* BASIC INFORMATION */}
         <div className="create-property-section">
@@ -465,12 +515,18 @@ const CreateProperty = () => {
                 value={formData.propertyName}
                 onChange={handleChange}
                 placeholder="e.g. Green Valley Residency"
+                maxLength={150}
+                autoComplete="organization"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.propertyName)}
+                aria-describedby={
+                  fieldErrors.propertyName
+                    ? "propertyName-error"
+                    : undefined
+                }
               />
 
-              {fieldErrors.propertyName && (
-                <small>{fieldErrors.propertyName}</small>
-              )}
+              {renderFieldError("propertyName")}
             </div>
 
             <div className="create-property-field full-width">
@@ -483,14 +539,12 @@ const CreateProperty = () => {
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
-                rows="4"
+                rows={4}
                 placeholder="Describe the property..."
                 disabled={saving}
               />
 
-              {fieldErrors.description && (
-                <small>{fieldErrors.description}</small>
-              )}
+              {renderFieldError("description")}
             </div>
 
             <div className="create-property-field">
@@ -504,6 +558,12 @@ const CreateProperty = () => {
                 value={formData.propertyType}
                 onChange={handleChange}
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.propertyType)}
+                aria-describedby={
+                  fieldErrors.propertyType
+                    ? "propertyType-error"
+                    : undefined
+                }
               >
                 <option value="">
                   Select property type
@@ -518,9 +578,7 @@ const CreateProperty = () => {
                 <option value="PG">PG</option>
               </select>
 
-              {fieldErrors.propertyType && (
-                <small>{fieldErrors.propertyType}</small>
-              )}
+              {renderFieldError("propertyType")}
             </div>
           </div>
         </div>
@@ -547,12 +605,17 @@ const CreateProperty = () => {
                 value={formData.addressLine1}
                 onChange={handleChange}
                 placeholder="Street address"
+                autoComplete="address-line1"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.addressLine1)}
+                aria-describedby={
+                  fieldErrors.addressLine1
+                    ? "addressLine1-error"
+                    : undefined
+                }
               />
 
-              {fieldErrors.addressLine1 && (
-                <small>{fieldErrors.addressLine1}</small>
-              )}
+              {renderFieldError("addressLine1")}
             </div>
 
             <div className="create-property-field full-width">
@@ -566,6 +629,7 @@ const CreateProperty = () => {
                 value={formData.addressLine2}
                 onChange={handleChange}
                 placeholder="Apartment, landmark, etc."
+                autoComplete="address-line2"
                 disabled={saving}
               />
             </div>
@@ -579,12 +643,15 @@ const CreateProperty = () => {
                 value={formData.city}
                 onChange={handleChange}
                 placeholder="City"
+                autoComplete="address-level2"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.city)}
+                aria-describedby={
+                  fieldErrors.city ? "city-error" : undefined
+                }
               />
 
-              {fieldErrors.city && (
-                <small>{fieldErrors.city}</small>
-              )}
+              {renderFieldError("city")}
             </div>
 
             <div className="create-property-field">
@@ -596,12 +663,15 @@ const CreateProperty = () => {
                 value={formData.state}
                 onChange={handleChange}
                 placeholder="State"
+                autoComplete="address-level1"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.state)}
+                aria-describedby={
+                  fieldErrors.state ? "state-error" : undefined
+                }
               />
 
-              {fieldErrors.state && (
-                <small>{fieldErrors.state}</small>
-              )}
+              {renderFieldError("state")}
             </div>
 
             <div className="create-property-field">
@@ -612,12 +682,17 @@ const CreateProperty = () => {
                 name="country"
                 value={formData.country}
                 onChange={handleChange}
+                autoComplete="country-name"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.country)}
+                aria-describedby={
+                  fieldErrors.country
+                    ? "country-error"
+                    : undefined
+                }
               />
 
-              {fieldErrors.country && (
-                <small>{fieldErrors.country}</small>
-              )}
+              {renderFieldError("country")}
             </div>
 
             <div className="create-property-field">
@@ -629,16 +704,21 @@ const CreateProperty = () => {
                 id="postalCode"
                 name="postalCode"
                 inputMode="numeric"
-                maxLength="6"
+                autoComplete="postal-code"
+                maxLength={6}
                 value={formData.postalCode}
                 onChange={handleChange}
                 placeholder="416115"
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.postalCode)}
+                aria-describedby={
+                  fieldErrors.postalCode
+                    ? "postalCode-error"
+                    : undefined
+                }
               />
 
-              {fieldErrors.postalCode && (
-                <small>{fieldErrors.postalCode}</small>
-              )}
+              {renderFieldError("postalCode")}
             </div>
           </div>
         </div>
@@ -648,7 +728,7 @@ const CreateProperty = () => {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => navigate("/properties")}
+            onClick={handleBack}
             disabled={saving}
           >
             Cancel

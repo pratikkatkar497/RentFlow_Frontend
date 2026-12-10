@@ -1,320 +1,634 @@
+
+/* =========================================
+   EDIT PROPERTY PAGE
+========================================= */
+
 .edit-property-page {
-    width: 100%;
-    max-width: 1100px;
-    margin: 0 auto;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 32px;
+  color: #0f172a;
+  box-sizing: border-box;
 }
 
-/* =========================
-   Header
-========================= */
+/* =========================================
+   HEADER
+========================================= */
 
 .edit-property-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 26px;
 }
 
-.edit-property-header h1 {
-    margin: 0 0 6px;
-    color: #0f172a;
-    font-size: 28px;
-    font-weight: 700;
+.edit-property-heading-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.edit-property-header p {
-    margin: 0;
-    color: #64748b;
-    font-size: 14px;
+.edit-property-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease;
 }
 
-/* =========================
-   Form
-========================= */
+.edit-property-back:hover {
+  color: #2563eb;
+}
+
+.edit-property-back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-property-title {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.edit-property-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.edit-property-title h1 {
+  margin: 0 0 5px;
+  color: #0f172a;
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -0.7px;
+}
+
+.edit-property-title p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   FORM CONTAINER
+========================================= */
 
 .edit-property-form {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 28px;
+  width: 100%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+  box-sizing: border-box;
 }
 
-/* =========================
-   Form Sections
-========================= */
+/* =========================================
+   FORM SECTIONS
+========================================= */
 
 .form-section {
-    padding-bottom: 28px;
-    margin-bottom: 28px;
-    border-bottom: 1px solid #e2e8f0;
+  padding: 27px 30px 30px;
+  border-bottom: 1px solid #edf0f4;
 }
 
 .form-section:last-of-type {
-    margin-bottom: 0;
+  border-bottom: none;
 }
 
-.form-section h2 {
-    margin: 0 0 20px;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 650;
+.edit-property-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 26px;
 }
 
-/* =========================
-   Form Grid
-========================= */
+.edit-property-section-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.edit-property-section-heading h2 {
+  margin: 0 0 4px;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.edit-property-section-heading p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   FORM GRID
+========================================= */
 
 .form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 24px;
 }
 
 .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.full-width {
-    grid-column: 1 / -1;
+.form-group.full-width {
+  grid-column: 1 / -1;
 }
 
 .form-group label {
-    color: #334155;
-    font-size: 14px;
-    font-weight: 600;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.form-group label span {
+  color: #dc2626;
 }
 
 .form-group input,
 .form-group select,
 .form-group textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border: 1px solid #e2e8f0;
-    border-radius: 9px;
-    padding: 11px 13px;
-    background: #ffffff;
-    color: #0f172a;
-    font-family: inherit;
-    font-size: 14px;
-    outline: none;
-    transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #dbe2ea;
+  border-radius: 9px;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
 .form-group input,
 .form-group select {
-    height: 44px;
+  height: 44px;
 }
 
 .form-group textarea {
-    min-height: 100px;
-    resize: vertical;
+  min-height: 105px;
+  resize: vertical;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+  color: #a0aaba;
+}
+
+.form-group input:hover,
+.form-group select:hover,
+.form-group textarea:hover {
+  border-color: #aebdce;
 }
 
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.11);
 }
 
-.form-group input::placeholder,
-.form-group textarea::placeholder {
-    color: #94a3b8;
+.form-group input:disabled,
+.form-group select:disabled,
+.form-group textarea:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
 }
 
-/* =========================
-   Checkboxes
-========================= */
-
-.checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
-    margin-top: 22px;
+.form-group input[aria-invalid="true"],
+.form-group select[aria-invalid="true"],
+.form-group textarea[aria-invalid="true"] {
+  border-color: #ef4444;
+  background: #fffafa;
 }
 
-.checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    color: #334155;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
+.form-group input[aria-invalid="true"]:focus,
+.form-group select[aria-invalid="true"]:focus,
+.form-group textarea[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
 }
 
-.checkbox-label input {
-    width: 17px;
-    height: 17px;
-    margin: 0;
-    cursor: pointer;
-    accent-color: #2563eb;
+.form-group small {
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
-/* =========================
-   Messages
-========================= */
+/* =========================================
+   INLINE ERROR
+========================================= */
 
-.form-error {
-    margin-top: 20px;
-    padding: 12px 14px;
-    border: 1px solid #fecaca;
-    border-radius: 9px;
-    background: #fef2f2;
-    color: #b91c1c;
-    font-size: 14px;
+.edit-property-inline-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.form-success {
-    margin-top: 20px;
-    padding: 12px 14px;
-    border: 1px solid #bbf7d0;
-    border-radius: 9px;
-    background: #f0fdf4;
-    color: #15803d;
-    font-size: 14px;
+.edit-property-inline-error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
-/* =========================
-   Actions
-========================= */
+/* =========================================
+   FORM FOOTER
+========================================= */
 
-.form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 28px;
-    padding-top: 24px;
-    border-top: 1px solid #e2e8f0;
+.edit-property-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 30px;
+  border-top: 1px solid #edf0f4;
+  background: #fafbfd;
+}
+
+.edit-property-footer-note {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.edit-property-footer-note span {
+  color: #dc2626;
+}
+
+.edit-property-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 11px;
 }
 
 .edit-property-page .btn {
-    border: none;
-    border-radius: 9px;
-    padding: 11px 18px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .edit-property-page .btn-primary {
-    background: #2563eb;
-    color: #ffffff;
+  background: #2563eb;
+  color: #ffffff;
 }
 
-.edit-property-page .btn-primary:hover {
-    background: #1d4ed8;
+.edit-property-page .btn-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.2);
+  transform: translateY(-1px);
 }
 
 .edit-property-page .btn-secondary {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    color: #334155;
+  border-color: #dbe2ea;
+  background: #ffffff;
+  color: #475569;
 }
 
-.edit-property-page .btn-secondary:hover {
-    border-color: #94a3b8;
-    background: #f8fafc;
+.edit-property-page .btn-secondary:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.edit-property-page .btn:focus-visible,
+.edit-property-back:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.3);
+  outline-offset: 3px;
 }
 
 .edit-property-page .btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-/* =========================
-   Loading / Error
-========================= */
+/* =========================================
+   LOADING
+========================================= */
 
-.edit-property-loading,
+.edit-property-loading {
+  display: flex;
+  min-height: 350px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.edit-property-spinner {
+  animation: edit-property-spin 0.9s linear infinite;
+}
+
+@keyframes edit-property-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.edit-property-loading h3 {
+  margin: 17px 0 7px;
+  color: #0f172a;
+  font-size: 16px;
+}
+
+.edit-property-loading p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   ERROR STATE
+========================================= */
+
 .edit-property-error {
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 30px;
+  display: flex;
+  min-height: 350px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.edit-property-error-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 17px;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: #dc2626;
 }
 
 .edit-property-error h2 {
-    margin: 0 0 8px;
-    color: #0f172a;
+  margin: 0 0 8px;
+  color: #0f172a;
+  font-size: 19px;
 }
 
 .edit-property-error p {
-    margin: 0 0 20px;
-    color: #64748b;
+  max-width: 420px;
+  margin: 0 0 22px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-/* =========================
-   Tablet
-========================= */
+.edit-property-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* =========================================
+   TABLET
+========================================= */
 
 @media (max-width: 768px) {
-    .edit-property-page {
-        max-width: 100%;
-    }
+  .edit-property-page {
+    max-width: 100%;
+  }
 
-    .edit-property-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
+  .edit-property-title h1 {
+    font-size: 24px;
+  }
 
-    .edit-property-header .btn {
-        width: 100%;
-    }
+  .form-section {
+    padding: 24px 22px;
+  }
 
-    .edit-property-form {
-        padding: 20px;
-    }
+  .form-grid {
+    gap: 19px;
+  }
 
-    .form-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .full-width {
-        grid-column: auto;
-    }
+  .edit-property-footer {
+    padding: 18px 22px;
+  }
 }
 
-/* =========================
-   Mobile
-========================= */
+/* =========================================
+   MOBILE
+========================================= */
 
-@media (max-width: 500px) {
-    .edit-property-header h1 {
-        font-size: 24px;
-    }
+@media (max-width: 540px) {
+  .edit-property-page {
+    padding-bottom: 20px;
+  }
 
-    .edit-property-form {
-        padding: 16px;
-    }
+  .edit-property-header {
+    margin-bottom: 19px;
+  }
 
-    .form-section {
-        padding-bottom: 22px;
-        margin-bottom: 22px;
-    }
+  .edit-property-heading-content {
+    gap: 15px;
+  }
 
-    .checkbox-group {
-        flex-direction: column;
-        gap: 14px;
-    }
+  .edit-property-title {
+    align-items: flex-start;
+    gap: 11px;
+  }
 
-    .form-actions {
-        flex-direction: column-reverse;
-    }
+  .edit-property-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 11px;
+  }
 
-    .form-actions .btn {
-        width: 100%;
-    }
+  .edit-property-title h1 {
+    font-size: 21px;
+    letter-spacing: -0.4px;
+  }
+
+  .edit-property-title p {
+    font-size: 12px;
+  }
+
+  .edit-property-form {
+    border-radius: 11px;
+  }
+
+  .form-section {
+    padding: 21px 16px;
+  }
+
+  .edit-property-section-heading {
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 21px;
+  }
+
+  .edit-property-section-icon {
+    width: 35px;
+    height: 35px;
+  }
+
+  .edit-property-section-heading h2 {
+    font-size: 14px;
+  }
+
+  .edit-property-section-heading p {
+    font-size: 11px;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .form-group.full-width {
+    grid-column: auto;
+  }
+
+  .form-group input,
+  .form-group select {
+    height: 45px;
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    font-size: 13px;
+  }
+
+  .edit-property-footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 15px;
+    padding: 17px 16px;
+  }
+
+  .edit-property-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+    gap: 9px;
+  }
+
+  .edit-property-page .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .edit-property-error-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .edit-property-error-actions .btn {
+    width: 100%;
+  }
+
+  .edit-property-loading,
+  .edit-property-error {
+    min-height: 300px;
+    padding: 22px 16px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 360px) {
+  .edit-property-title h1 {
+    font-size: 19px;
+  }
+
+  .form-section {
+    padding: 18px 13px;
+  }
+
+  .edit-property-footer {
+    padding: 15px 13px;
+  }
+
+  .edit-property-page .btn {
+    font-size: 12px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .edit-property-page *,
+  .edit-property-page *::before,
+  .edit-property-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

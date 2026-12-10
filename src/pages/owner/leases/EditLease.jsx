@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CalendarDays, CheckCircle2, Home, IndianRupee, Loader2, RefreshCw, UserRound } from "lucide-react";
 
 import {
     getLeaseById,
@@ -8,70 +10,119 @@ import {
 
 import "./EditLease.css";
 
-const EditLease = () => {
+const INITIAL_FORM = {
+    monthlyRent: "",
+    securityDeposit: "",
+    startDate: "",
+    endDate: ""
+};
 
+const getErrorMessage = (error, fallback) =>
+    error?.response?.data?.message ||
+    error?.response?.data?.error ||
+    error?.message ||
+    fallback;
+
+const toDateInputValue = (value) => {
+    if (!value) return "";
+
+    // Keep date-only values unchanged to avoid timezone shifts.
+    if (typeof value === "string") {
+        const match = value.match(/^\d{4}-\d{2}-\d{2}/);
+        if (match) return match[0];
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+};
+
+const formatCurrency = (value) => {
+    const amount = Number(value);
+
+    if (!Number.isFinite(amount)) return "—";
+
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2
+    }).format(amount);
+};
+
+const EditLease = () => {
     const { id } = useParams();
     const navigate = useNavigate();
 
     const [lease, setLease] = useState(null);
-
-    const [formData, setFormData] = useState({
-        monthlyRent: "",
-        securityDeposit: "",
-        startDate: "",
-        endDate: ""
-    });
-
+    const [formData, setFormData] = useState(INITIAL_FORM);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
-
     const [error, setError] = useState("");
     const [validationErrors, setValidationErrors] = useState({});
 
-    useEffect(() => {
-        loadLease();
-    }, [id]);
+    const requestVersionRef = useRef(0);
+    const submittingRef = useRef(false);
 
-    const loadLease = async () => {
+    const loadLease = useCallback(async () => {
+        const requestVersion = ++requestVersionRef.current;
 
         try {
-
             setLoading(true);
             setError("");
 
             const response = await getLeaseById(id);
-
-            console.log("Edit lease response:", response);
-
             const leaseData = response?.data || response;
 
+            if (
+                requestVersion !== requestVersionRef.current
+            ) {
+                return;
+            }
+
+            if (!leaseData || typeof leaseData !== "object") {
+                setLease(null);
+                setError("The requested lease could not be found.");
+                return;
+            }
+
             setLease(leaseData);
-
             setFormData({
-                monthlyRent: leaseData?.monthlyRent ?? "",
-                securityDeposit: leaseData?.securityDeposit ?? "",
-                startDate: leaseData?.startDate ?? "",
-                endDate: leaseData?.endDate ?? ""
+                monthlyRent: leaseData.monthlyRent ?? "",
+                securityDeposit: leaseData.securityDeposit ?? "",
+                startDate: toDateInputValue(leaseData.startDate),
+                endDate: toDateInputValue(leaseData.endDate)
             });
-
+            setValidationErrors({});
         } catch (err) {
+            if (requestVersion !== requestVersionRef.current) {
+                return;
+            }
 
-            console.error("Failed to load lease:", err);
-
-            setError(
-                err.response?.data?.message ||
-                "Failed to load lease."
-            );
-
+            setLease(null);
+            setError(getErrorMessage(err, "Failed to load lease."));
         } finally {
-
-            setLoading(false);
+            if (requestVersion === requestVersionRef.current) {
+                setLoading(false);
+            }
         }
-    };
+    }, [id]);
 
-    const handleChange = (e) => {
+    useEffect(() => {
+        loadLease();
 
-        const { name, value } = e.target;
+        return () => {
+            requestVersionRef.current += 1;
+        };
+    }, [loadLease]);
+
+    const handleChange = (event) => {
+        const { name, value } = event.target;
 
         setFormData((previous) => ({
             ...previous,
@@ -87,53 +138,36 @@ const EditLease = () => {
     };
 
     const validateForm = () => {
-
         const errors = {};
+        const rent = Number(formData.monthlyRent);
+        const deposit = Number(formData.securityDeposit);
 
-        if (!formData.monthlyRent) {
-
+        if (formData.monthlyRent === "") {
+            errors.monthlyRent = "Monthly rent is required.";
+        } else if (!Number.isFinite(rent) || rent <= 0) {
             errors.monthlyRent =
-                "Monthly rent is required.";
-
-        } else if (Number(formData.monthlyRent) <= 0) {
-
-            errors.monthlyRent =
-                "Monthly rent must be greater than zero.";
+                "Enter a valid monthly rent greater than zero.";
         }
 
         if (formData.securityDeposit === "") {
-
             errors.securityDeposit =
                 "Security deposit is required.";
-
-        } else if (
-            Number(formData.securityDeposit) < 0
-        ) {
-
+        } else if (!Number.isFinite(deposit) || deposit < 0) {
             errors.securityDeposit =
-                "Security deposit cannot be negative.";
+                "Enter a valid deposit amount of zero or more.";
         }
 
         if (!formData.startDate) {
-
-            errors.startDate =
-                "Start date is required.";
+            errors.startDate = "Start date is required.";
         }
 
         if (!formData.endDate) {
-
-            errors.endDate =
-                "End date is required.";
-        }
-
-        if (
+            errors.endDate = "End date is required.";
+        } else if (
             formData.startDate &&
-            formData.endDate &&
             formData.endDate <= formData.startDate
         ) {
-
-            errors.endDate =
-                "End date must be after start date.";
+            errors.endDate = "End date must be after start date.";
         }
 
         setValidationErrors(errors);
@@ -141,406 +175,435 @@ const EditLease = () => {
         return Object.keys(errors).length === 0;
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (event) => {
+        event.preventDefault();
 
-        e.preventDefault();
-
-        if (!validateForm()) {
+        if (submittingRef.current || !validateForm()) {
             return;
         }
 
+        submittingRef.current = true;
+        setSubmitting(true);
+        setError("");
+
         try {
-
-            setSubmitting(true);
-            setError("");
-
             const requestData = {
                 monthlyRent: Number(formData.monthlyRent),
-                securityDeposit:
-                    Number(formData.securityDeposit),
+                securityDeposit: Number(formData.securityDeposit),
                 startDate: formData.startDate,
                 endDate: formData.endDate
             };
 
-            console.log(
-                "Update lease request:",
-                requestData
-            );
-
             await updateLease(id, requestData);
-
             navigate(`/leases/${id}`);
-
         } catch (err) {
-
-            console.error(
-                "Failed to update lease:",
-                err
-            );
-
             setError(
-                err.response?.data?.message ||
-                "Failed to update lease."
+                getErrorMessage(err, "Failed to update lease.")
             );
-
         } finally {
-
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
 
     const handleCancel = () => {
-        navigate(`/leases/${id}`);
+        if (!submitting) {
+            navigate(`/leases/${id}`);
+        }
     };
 
     if (loading) {
-
         return (
             <div className="edit-lease-page">
-
-                <div className="edit-lease-loading">
-                    Loading lease...
+                <div className="edit-lease-state-card">
+                    <Loader2 className="edit-lease-state-icon spinning" />
+                    <h2>Loading lease details</h2>
+                    <p>Please wait while we retrieve the lease information.</p>
                 </div>
-
             </div>
         );
     }
 
     if (!lease) {
-
         return (
             <div className="edit-lease-page">
-
-                <div className="edit-lease-error-card">
-
+                <div className="edit-lease-state-card">
+                    <div className="edit-lease-state-icon-wrap error">
+                        <Home />
+                    </div>
                     <h2>Lease not found</h2>
-
                     <p>
-                        {error ||
-                            "The requested lease could not be found."}
+                        {error || "The requested lease could not be found."}
                     </p>
 
-                    <button
-                        type="button"
-                        onClick={() => navigate("/leases")}
-                    >
-                        ← Back to Leases
-                    </button>
-
+                    <div className="edit-lease-state-actions">
+                        <button
+                            type="button"
+                            className="edit-save-btn"
+                            onClick={loadLease}
+                        >
+                            <RefreshCw size={16} />
+                            Try again
+                        </button>
+                        <button
+                            type="button"
+                            className="edit-cancel-btn"
+                            onClick={() => navigate("/leases")}
+                        >
+                            Back to Leases
+                        </button>
+                    </div>
                 </div>
-
             </div>
         );
     }
 
     if (lease.status === "TERMINATED") {
-
         return (
             <div className="edit-lease-page">
-
-                <div className="edit-lease-error-card">
-
-                    <h2>Lease Cannot Be Edited</h2>
-
+                <div className="edit-lease-state-card">
+                    <div className="edit-lease-state-icon-wrap warning">
+                        <CheckCircle2 />
+                    </div>
+                    <h2>Lease cannot be edited</h2>
                     <p>
-                        Terminated leases cannot be modified.
+                        This lease has been terminated. Terminated leases
+                        cannot be modified.
                     </p>
-
                     <button
                         type="button"
-                        onClick={() =>
-                            navigate(`/leases/${id}`)
-                        }
+                        className="edit-save-btn"
+                        onClick={() => navigate(`/leases/${id}`)}
                     >
-                        ← Back to Lease
+                        <ArrowLeft size={16} />
+                        Back to Lease
                     </button>
-
                 </div>
-
             </div>
         );
     }
 
     return (
         <div className="edit-lease-page">
-
-            <div className="edit-lease-header">
-
-                <div>
-
+            <div className="edit-lease-container">
+                <header className="edit-lease-header">
                     <button
                         type="button"
                         className="edit-lease-back-btn"
                         onClick={handleCancel}
+                        disabled={submitting}
                     >
-                        ← Back to Lease
+                        <ArrowLeft size={17} />
+                        Back to Lease
                     </button>
 
-                    <h1>
-                        Edit Lease #{lease.id}
-                    </h1>
-
-                    <p>
-                        Update the financial details and lease
-                        period.
-                    </p>
-
-                </div>
-
-            </div>
-
-            {error && (
-                <div className="edit-lease-error">
-                    {error}
-                </div>
-            )}
-
-            <form
-                className="edit-lease-form"
-                onSubmit={handleSubmit}
-            >
-
-                {/* Lease Information */}
-
-                <div className="edit-lease-section">
-
-                    <div className="edit-section-heading">
-
-                        <h2>Lease Information</h2>
-
-                        <p>
-                            Property and tenant information cannot
-                            be changed from this screen.
-                        </p>
-
-                    </div>
-
-                    <div className="edit-readonly-grid">
-
-                        <div className="edit-readonly-item">
-
-                            <span>Property</span>
-
-                            <strong>
-                                {lease.propertyName || "—"}
-                            </strong>
-
+                    <div className="edit-lease-title-row">
+                        <div>
+                            <div className="edit-lease-eyebrow">
+                                LEASE MANAGEMENT
+                            </div>
+                            <h1>Edit Lease <span>#{lease.id}</span></h1>
+                            <p>
+                                Update the rental amount, security deposit
+                                and agreement period.
+                            </p>
                         </div>
 
-                        <div className="edit-readonly-item">
+                        <div className="edit-lease-status">
+                            <span className="edit-status-dot" />
+                            {lease.status || "—"}
+                        </div>
+                    </div>
+                </header>
 
-                            <span>Tenant</span>
+                {error && (
+                    <div className="edit-lease-error" role="alert">
+                        <span>{error}</span>
+                        <button
+                            type="button"
+                            onClick={() => setError("")}
+                            aria-label="Dismiss error"
+                        >
+                            ×
+                        </button>
+                    </div>
+                )}
 
-                            <strong>
-                                {lease.tenantName || "—"}
-                            </strong>
-
+                <form
+                    className="edit-lease-form"
+                    onSubmit={handleSubmit}
+                    noValidate
+                >
+                    <section className="edit-lease-section">
+                        <div className="edit-section-heading">
+                            <div className="edit-section-icon">
+                                <Home size={19} />
+                            </div>
+                            <div>
+                                <h2>Lease information</h2>
+                                <p>
+                                    Review the property and tenant linked
+                                    to this lease.
+                                </p>
+                            </div>
                         </div>
 
-                        <div className="edit-readonly-item">
-
-                            <span>Status</span>
-
-                            <strong>
-                                {lease.status || "—"}
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                {/* Financial Details */}
-
-                <div className="edit-lease-section">
-
-                    <div className="edit-section-heading">
-
-                        <h2>Financial Details</h2>
-
-                        <p>
-                            Update the agreed rental amounts.
-                        </p>
-
-                    </div>
-
-                    <div className="edit-form-grid">
-
-                        <div className="edit-form-group">
-
-                            <label htmlFor="monthlyRent">
-                                Monthly Rent
-                                <span>*</span>
-                            </label>
-
-                            <div className="edit-input-prefix">
-
-                                <span>₹</span>
-
-                                <input
-                                    id="monthlyRent"
-                                    name="monthlyRent"
-                                    type="number"
-                                    min="1"
-                                    step="0.01"
-                                    value={formData.monthlyRent}
-                                    onChange={handleChange}
-                                />
-
+                        <div className="edit-readonly-grid">
+                            <div className="edit-readonly-item">
+                                <span>PROPERTY</span>
+                                <strong>
+                                    {lease.propertyName || "—"}
+                                </strong>
+                                {lease.propertyId != null && (
+                                    <small>
+                                        Property ID: {lease.propertyId}
+                                    </small>
+                                )}
                             </div>
 
-                            {validationErrors.monthlyRent && (
-                                <small className="edit-field-error">
-                                    {
-                                        validationErrors.monthlyRent
-                                    }
-                                </small>
-                            )}
-
-                        </div>
-
-                        <div className="edit-form-group">
-
-                            <label htmlFor="securityDeposit">
-                                Security Deposit
-                                <span>*</span>
-                            </label>
-
-                            <div className="edit-input-prefix">
-
-                                <span>₹</span>
-
-                                <input
-                                    id="securityDeposit"
-                                    name="securityDeposit"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={
-                                        formData.securityDeposit
-                                    }
-                                    onChange={handleChange}
-                                />
-
+                            <div className="edit-readonly-item">
+                                <span>TENANT</span>
+                                <strong>
+                                    <UserRound size={15} />
+                                    {lease.tenantName || "—"}
+                                </strong>
+                                {lease.tenantId != null && (
+                                    <small>
+                                        Tenant ID: {lease.tenantId}
+                                    </small>
+                                )}
                             </div>
 
-                            {validationErrors.securityDeposit && (
-                                <small className="edit-field-error">
-                                    {
-                                        validationErrors.securityDeposit
-                                    }
+                            <div className="edit-readonly-item">
+                                <span>LEASE STATUS</span>
+                                <strong className="edit-readonly-status">
+                                    <span className="edit-status-dot" />
+                                    {lease.status || "—"}
+                                </strong>
+                                <small>
+                                    Property and tenant details are read-only.
                                 </small>
-                            )}
+                            </div>
+                        </div>
+                    </section>
 
+                    <section className="edit-lease-section">
+                        <div className="edit-section-heading">
+                            <div className="edit-section-icon">
+                                <IndianRupee size={19} />
+                            </div>
+                            <div>
+                                <h2>Financial details</h2>
+                                <p>
+                                    Set the agreed rent and refundable
+                                    security deposit.
+                                </p>
+                            </div>
                         </div>
 
-                    </div>
+                        <div className="edit-form-grid">
+                            <div className="edit-form-group">
+                                <label htmlFor="monthlyRent">
+                                    Monthly rent <span>*</span>
+                                </label>
+                                <div className="edit-input-prefix">
+                                    <span>₹</span>
+                                    <input
+                                        id="monthlyRent"
+                                        name="monthlyRent"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        inputMode="decimal"
+                                        placeholder="Enter monthly rent"
+                                        value={formData.monthlyRent}
+                                        onChange={handleChange}
+                                        aria-invalid={Boolean(
+                                            validationErrors.monthlyRent
+                                        )}
+                                        aria-describedby={
+                                            validationErrors.monthlyRent
+                                                ? "monthlyRent-error"
+                                                : undefined
+                                        }
+                                        required
+                                    />
+                                </div>
+                                {validationErrors.monthlyRent && (
+                                    <small
+                                        id="monthlyRent-error"
+                                        className="edit-field-error"
+                                    >
+                                        {validationErrors.monthlyRent}
+                                    </small>
+                                )}
+                                <small className="edit-field-hint">
+                                    Current: {formatCurrency(lease.monthlyRent)}
+                                </small>
+                            </div>
 
-                </div>
+                            <div className="edit-form-group">
+                                <label htmlFor="securityDeposit">
+                                    Security deposit <span>*</span>
+                                </label>
+                                <div className="edit-input-prefix">
+                                    <span>₹</span>
+                                    <input
+                                        id="securityDeposit"
+                                        name="securityDeposit"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        inputMode="decimal"
+                                        placeholder="Enter security deposit"
+                                        value={formData.securityDeposit}
+                                        onChange={handleChange}
+                                        aria-invalid={Boolean(
+                                            validationErrors.securityDeposit
+                                        )}
+                                        aria-describedby={
+                                            validationErrors.securityDeposit
+                                                ? "securityDeposit-error"
+                                                : undefined
+                                        }
+                                        required
+                                    />
+                                </div>
+                                {validationErrors.securityDeposit && (
+                                    <small
+                                        id="securityDeposit-error"
+                                        className="edit-field-error"
+                                    >
+                                        {validationErrors.securityDeposit}
+                                    </small>
+                                )}
+                                <small className="edit-field-hint">
+                                    Current:{" "}
+                                    {formatCurrency(lease.securityDeposit)}
+                                </small>
+                            </div>
+                        </div>
+                    </section>
 
-                {/* Lease Period */}
+                    <section className="edit-lease-section">
+                        <div className="edit-section-heading">
+                            <div className="edit-section-icon">
+                                <CalendarDays size={19} />
+                            </div>
+                            <div>
+                                <h2>Lease period</h2>
+                                <p>
+                                    Update the agreement's start and end dates.
+                                </p>
+                            </div>
+                        </div>
 
-                <div className="edit-lease-section">
-
-                    <div className="edit-section-heading">
-
-                        <h2>Lease Period</h2>
-
-                        <p>
-                            Update the agreement start and end
-                            dates.
-                        </p>
-
-                    </div>
-
-                    <div className="edit-form-grid">
-
-                        <div className="edit-form-group">
-
-                            <label htmlFor="startDate">
-                                Start Date
-                                <span>*</span>
-                            </label>
-
-                            <input
-                                id="startDate"
-                                name="startDate"
-                                type="date"
-                                value={formData.startDate}
-                                onChange={handleChange}
-                            />
-
-                            {validationErrors.startDate && (
-                                <small className="edit-field-error">
-                                    {
+                        <div className="edit-form-grid">
+                            <div className="edit-form-group">
+                                <label htmlFor="startDate">
+                                    Start date <span>*</span>
+                                </label>
+                                <input
+                                    id="startDate"
+                                    name="startDate"
+                                    type="date"
+                                    value={formData.startDate}
+                                    onChange={handleChange}
+                                    aria-invalid={Boolean(
                                         validationErrors.startDate
+                                    )}
+                                    aria-describedby={
+                                        validationErrors.startDate
+                                            ? "startDate-error"
+                                            : undefined
                                     }
-                                </small>
-                            )}
+                                    required
+                                />
+                                {validationErrors.startDate && (
+                                    <small
+                                        id="startDate-error"
+                                        className="edit-field-error"
+                                    >
+                                        {validationErrors.startDate}
+                                    </small>
+                                )}
+                            </div>
 
-                        </div>
-
-                        <div className="edit-form-group">
-
-                            <label htmlFor="endDate">
-                                End Date
-                                <span>*</span>
-                            </label>
-
-                            <input
-                                id="endDate"
-                                name="endDate"
-                                type="date"
-                                min={
-                                    formData.startDate ||
-                                    undefined
-                                }
-                                value={formData.endDate}
-                                onChange={handleChange}
-                            />
-
-                            {validationErrors.endDate && (
-                                <small className="edit-field-error">
-                                    {
+                            <div className="edit-form-group">
+                                <label htmlFor="endDate">
+                                    End date <span>*</span>
+                                </label>
+                                <input
+                                    id="endDate"
+                                    name="endDate"
+                                    type="date"
+                                    min={formData.startDate || undefined}
+                                    value={formData.endDate}
+                                    onChange={handleChange}
+                                    aria-invalid={Boolean(
                                         validationErrors.endDate
+                                    )}
+                                    aria-describedby={
+                                        validationErrors.endDate
+                                            ? "endDate-error"
+                                            : undefined
                                     }
-                                </small>
-                            )}
+                                    required
+                                />
+                                {validationErrors.endDate && (
+                                    <small
+                                        id="endDate-error"
+                                        className="edit-field-error"
+                                    >
+                                        {validationErrors.endDate}
+                                    </small>
+                                )}
+                            </div>
+                        </div>
+                    </section>
 
+                    <div className="edit-lease-footer">
+                        <div className="edit-lease-footer-note">
+                            <CheckCircle2 size={17} />
+                            <span>
+                                Review your changes before saving.
+                            </span>
                         </div>
 
+                        <div className="edit-lease-actions">
+                            <button
+                                type="button"
+                                className="edit-cancel-btn"
+                                onClick={handleCancel}
+                                disabled={submitting}
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                className="edit-save-btn"
+                                disabled={submitting}
+                            >
+                                {submitting ? (
+                                    <>
+                                        <Loader2
+                                            size={17}
+                                            className="spinning"
+                                        />
+                                        Saving changes...
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2 size={17} />
+                                        Save changes
+                                    </>
+                                )}
+                            </button>
+                        </div>
                     </div>
-
-                </div>
-
-                {/* Actions */}
-
-                <div className="edit-lease-actions">
-
-                    <button
-                        type="button"
-                        className="edit-cancel-btn"
-                        onClick={handleCancel}
-                        disabled={submitting}
-                    >
-                        Cancel
-                    </button>
-
-                    <button
-                        type="submit"
-                        className="edit-save-btn"
-                        disabled={submitting}
-                    >
-                        {submitting
-                            ? "Saving Changes..."
-                            : "Save Changes"}
-                    </button>
-
-                </div>
-
-            </form>
-
+                </form>
+            </div>
         </div>
     );
 };

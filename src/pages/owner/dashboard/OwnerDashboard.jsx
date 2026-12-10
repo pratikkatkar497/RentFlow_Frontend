@@ -1,64 +1,67 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { getOwnerDashboard } from "../../../services/dashboardService";
 import "./OwnerDashboard.css";
 
-const OwnerDashboard = () => {
+const formatCurrency = (amount) =>
+    `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
+const OwnerDashboard = () => {
     const [dashboard, setDashboard] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const loadDashboard = async () => {
-
+    const loadDashboard = useCallback(async (signal) => {
         try {
-
             setLoading(true);
             setError("");
 
-            const response = await getOwnerDashboard();
+            const response = await getOwnerDashboard({ signal });
 
-            if (response.success) {
-                setDashboard(response.data);
+            if (signal?.aborted) return;
+
+            if (response?.success) {
+                setDashboard(response.data || null);
             } else {
-                setError(
-                    response.message ||
-                    "Unable to load dashboard."
-                );
+                setError(response?.message || "Unable to load dashboard.");
+            }
+        } catch (err) {
+            if (signal?.aborted || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+                return;
             }
 
-        } catch (error) {
+            console.error("Dashboard error:", err);
 
-            console.error("Dashboard error:", error);
-
-            if (error.response?.status === 401) {
-                setError(
-                    "Your session has expired. Please login again."
-                );
-            } else if (error.response?.status === 403) {
-                setError(
-                    "You don't have permission to access this dashboard."
-                );
+            if (err.response?.status === 401) {
+                setError("Your session has expired. Please login again.");
+            } else if (err.response?.status === 403) {
+                setError("You don't have permission to access this dashboard.");
             } else {
-                setError(
-                    "Unable to load dashboard. Please try again."
-                );
+                setError("Unable to load dashboard. Please try again.");
             }
-
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
-    };
-
-
-    useEffect(() => {
-        loadDashboard();
     }, []);
 
+    useEffect(() => {
+        const controller = new AbortController();
+
+        loadDashboard(controller.signal);
+
+        return () => controller.abort();
+    }, [loadDashboard]);
+
+    const handleRetry = () => {
+        const controller = new AbortController();
+        loadDashboard(controller.signal);
+    };
 
     if (loading) {
         return (
             <div className="dashboard-page">
-
                 <div className="dashboard-header">
                     <div>
                         <h1>Good morning 👋</h1>
@@ -67,372 +70,224 @@ const OwnerDashboard = () => {
                 </div>
 
                 <div className="dashboard-stats">
-
                     {[1, 2, 3, 4].map((item) => (
-                        <div
-                            className="dashboard-stat-card skeleton-card"
-                            key={item}
-                        >
-                            <div className="skeleton skeleton-title"></div>
-                            <div className="skeleton skeleton-value"></div>
-                            <div className="skeleton skeleton-text"></div>
+                        <div className="dashboard-stat-card skeleton-card" key={item}>
+                            <div className="skeleton skeleton-title" />
+                            <div className="skeleton skeleton-value" />
+                            <div className="skeleton skeleton-text" />
                         </div>
                     ))}
-
                 </div>
 
+                <div className="dashboard-loading-grid">
+                    <div className="dashboard-card dashboard-skeleton-panel" />
+                    <div className="dashboard-card dashboard-skeleton-panel" />
+                </div>
             </div>
         );
     }
-
 
     if (error) {
         return (
             <div className="dashboard-page">
-
                 <div className="dashboard-error">
-
-                    <div className="error-icon">
-                        !
-                    </div>
-
+                    <div className="error-icon">!</div>
                     <h2>Unable to load dashboard</h2>
-
                     <p>{error}</p>
-
-                    <button
-                        className="btn btn-primary"
-                        onClick={loadDashboard}
-                    >
+                    <button className="btn btn-primary" onClick={handleRetry}>
                         Try Again
                     </button>
-
                 </div>
-
             </div>
         );
     }
 
+    if (!dashboard) {
+        return (
+            <div className="dashboard-page">
+                <div className="dashboard-error">
+                    <h2>Dashboard data unavailable</h2>
+                    <p>We couldn't find dashboard information. Please try again.</p>
+                    <button className="btn btn-primary" onClick={handleRetry}>
+                        Refresh Dashboard
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    const occupancyRate = Math.min(
+        Math.max(Number(dashboard.occupancyRate) || 0, 0),
+        100
+    );
 
     return (
         <div className="dashboard-page">
-
-            {/* Header */}
-
-            <div className="dashboard-header">
-
+            <header className="dashboard-header">
                 <div>
+                    <span className="dashboard-eyebrow">OWNER OVERVIEW</span>
                     <h1>Good morning 👋</h1>
-
-                    <p>
-                        Here's what's happening with your rentals today.
-                    </p>
+                    <p>Here's what's happening with your rentals today.</p>
                 </div>
+            </header>
 
-            </div>
-
-
-            {/* KPI Cards */}
-
-            <section className="dashboard-stats">
-
-                <div className="dashboard-stat-card">
-
+            {/* Key metrics */}
+            <section className="dashboard-stats" aria-label="Rental statistics">
+                <article className="dashboard-stat-card">
                     <div className="stat-card-header">
-
-                        <span className="stat-title">
-                            Total Properties
-                        </span>
-
-                        <span className="stat-icon">
-                            🏢
-                        </span>
-
+                        <span className="stat-title">Total Properties</span>
+                        <span className="stat-icon stat-icon-blue">🏢</span>
                     </div>
-
                     <div className="stat-value">
-                        {dashboard.totalProperties}
+                        {dashboard.totalProperties ?? 0}
                     </div>
-
                     <div className="stat-description">
-                        {dashboard.availableProperties} available
+                        {dashboard.availableProperties ?? 0} available
                     </div>
+                </article>
 
-                </div>
-
-
-                <div className="dashboard-stat-card">
-
+                <article className="dashboard-stat-card">
                     <div className="stat-card-header">
-
-                        <span className="stat-title">
-                            Total Tenants
-                        </span>
-
-                        <span className="stat-icon">
-                            👥
-                        </span>
-
+                        <span className="stat-title">Total Tenants</span>
+                        <span className="stat-icon stat-icon-purple">👥</span>
                     </div>
-
                     <div className="stat-value">
-                        {dashboard.totalTenants}
+                        {dashboard.totalTenants ?? 0}
                     </div>
-
                     <div className="stat-description">
-                        {dashboard.activeLeases} active leases
+                        {dashboard.activeLeases ?? 0} active leases
                     </div>
+                </article>
 
-                </div>
-
-
-                <div className="dashboard-stat-card">
-
+                <article className="dashboard-stat-card">
                     <div className="stat-card-header">
-
-                        <span className="stat-title">
-                            Occupancy Rate
-                        </span>
-
-                        <span className="stat-icon">
-                            📊
-                        </span>
-
+                        <span className="stat-title">Occupancy Rate</span>
+                        <span className="stat-icon stat-icon-green">📊</span>
                     </div>
-
-                    <div className="stat-value">
-                        {dashboard.occupancyRate}%
-                    </div>
-
+                    <div className="stat-value">{occupancyRate}%</div>
                     <div className="stat-description">
-                        {dashboard.occupiedProperties} occupied properties
+                        {dashboard.occupiedProperties ?? 0} occupied properties
                     </div>
+                </article>
 
-                </div>
-
-
-                <div className="dashboard-stat-card">
-
+                <article className="dashboard-stat-card">
                     <div className="stat-card-header">
-
-                        <span className="stat-title">
-                            Monthly Revenue
-                        </span>
-
-                        <span className="stat-icon">
-                            ₹
-                        </span>
-
+                        <span className="stat-title">Monthly Revenue</span>
+                        <span className="stat-icon stat-icon-orange">₹</span>
                     </div>
-
-                    <div className="stat-value">
-                        ₹{Number(
-                            dashboard.totalMonthlyRent || 0
-                        ).toLocaleString("en-IN")}
+                    <div className="stat-value stat-value-currency">
+                        {formatCurrency(dashboard.totalMonthlyRent)}
                     </div>
-
-                    <div className="stat-description">
-                        From active leases
-                    </div>
-
-                </div>
-
+                    <div className="stat-description">From active leases</div>
+                </article>
             </section>
 
-
-            {/* Dashboard Grid */}
-
+            {/* Revenue and payments */}
             <section className="dashboard-grid">
-
-                {/* Revenue Overview */}
-
-                <div className="dashboard-card revenue-card">
-
+                <article className="dashboard-card revenue-card">
                     <div className="dashboard-card-header">
-
                         <div>
                             <h2>Revenue Overview</h2>
-
-                            <p>
-                                Current rental revenue
-                            </p>
+                            <p>Current rental revenue</p>
                         </div>
-
                     </div>
 
                     <div className="revenue-overview">
-
                         <div className="revenue-main">
-
-                            <span>
-                                Active Lease Rent
-                            </span>
-
-                            <strong>
-                                ₹{Number(
-                                    dashboard.activeLeaseRent || 0
-                                ).toLocaleString("en-IN")}
-                            </strong>
-
+                            <span>Active Lease Rent</span>
+                            <strong>{formatCurrency(dashboard.activeLeaseRent)}</strong>
                         </div>
 
-                        <div className="revenue-bar">
-
+                        <div
+                            className="revenue-bar"
+                            role="progressbar"
+                            aria-label="Occupancy rate"
+                            aria-valuenow={occupancyRate}
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                        >
                             <div
                                 className="revenue-bar-fill"
-                                style={{
-                                    width: `${Math.min(
-                                        dashboard.occupancyRate,
-                                        100
-                                    )}%`
-                                }}
-                            ></div>
-
+                                style={{ width: `${occupancyRate}%` }}
+                            />
                         </div>
 
                         <div className="revenue-footer">
-
-                            <span>
-                                Occupancy
-                            </span>
-
-                            <strong>
-                                {dashboard.occupancyRate}%
-                            </strong>
-
+                            <span>Occupancy</span>
+                            <strong>{occupancyRate}%</strong>
                         </div>
-
                     </div>
+                </article>
 
-                </div>
-
-
-                {/* Payment Status */}
-
-                <div className="dashboard-card payment-status-card">
-
+                <article className="dashboard-card payment-status-card">
                     <div className="dashboard-card-header">
-
                         <div>
                             <h2>Payment Status</h2>
-
-                            <p>
-                                Payment amount overview
-                            </p>
+                            <p>Payment amount overview</p>
                         </div>
-
                     </div>
-
 
                     <div className="payment-status-list">
-
                         <div className="payment-status-item">
-
                             <div className="payment-status-label">
-                                <span className="status-dot paid"></span>
+                                <span className="status-dot paid" />
                                 Paid
                             </div>
-
-                            <strong>
-                                ₹{Number(
-                                    dashboard.paidAmount || 0
-                                ).toLocaleString("en-IN")}
-                            </strong>
-
+                            <strong>{formatCurrency(dashboard.paidAmount)}</strong>
                         </div>
 
-
                         <div className="payment-status-item">
-
                             <div className="payment-status-label">
-                                <span className="status-dot pending"></span>
+                                <span className="status-dot pending" />
                                 Pending
                             </div>
-
-                            <strong>
-                                ₹{Number(
-                                    dashboard.pendingAmount || 0
-                                ).toLocaleString("en-IN")}
-                            </strong>
-
+                            <strong>{formatCurrency(dashboard.pendingAmount)}</strong>
                         </div>
-
 
                         <div className="payment-status-item">
-
                             <div className="payment-status-label">
-                                <span className="status-dot overdue"></span>
+                                <span className="status-dot overdue" />
                                 Overdue
                             </div>
-
-                            <strong>
-                                ₹{Number(
-                                    dashboard.overdueAmount || 0
-                                ).toLocaleString("en-IN")}
-                            </strong>
-
+                            <strong>{formatCurrency(dashboard.overdueAmount)}</strong>
                         </div>
-
                     </div>
-
-                </div>
-
+                </article>
             </section>
 
-
-            {/* Dashboard Information */}
-
+            {/* Rental overview */}
             <section className="dashboard-card recent-payments">
-
                 <div className="dashboard-card-header">
-
                     <div>
                         <h2>Rental Overview</h2>
-
-                        <p>
-                            Current property and lease summary
-                        </p>
+                        <p>Current property and lease summary</p>
                     </div>
-
                 </div>
 
-
                 <div className="overview-grid">
-
                     <div className="overview-item">
                         <span>Occupied Properties</span>
-                        <strong>
-                            {dashboard.occupiedProperties}
-                        </strong>
+                        <strong>{dashboard.occupiedProperties ?? 0}</strong>
                     </div>
 
                     <div className="overview-item">
                         <span>Available Properties</span>
-                        <strong>
-                            {dashboard.availableProperties}
-                        </strong>
+                        <strong>{dashboard.availableProperties ?? 0}</strong>
                     </div>
 
                     <div className="overview-item">
                         <span>Active Leases</span>
-                        <strong>
-                            {dashboard.activeLeases}
-                        </strong>
+                        <strong>{dashboard.activeLeases ?? 0}</strong>
                     </div>
 
                     <div className="overview-item">
                         <span>Overdue Amount</span>
                         <strong className="danger-text">
-                            ₹{Number(
-                                dashboard.overdueAmount || 0
-                            ).toLocaleString("en-IN")}
+                            {formatCurrency(dashboard.overdueAmount)}
                         </strong>
                     </div>
-
                 </div>
-
             </section>
-
         </div>
     );
 };

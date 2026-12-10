@@ -1,270 +1,587 @@
+
 .edit-lease-page {
     min-height: 100vh;
-    padding: 32px;
+    padding: 32px 24px 56px;
     background: #f8fafc;
+    color: #0f172a;
+}
+
+.edit-lease-container {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
 }
 
 .edit-lease-header {
-    max-width: 900px;
-    margin: 0 auto 28px;
+    margin-bottom: 26px;
 }
 
 .edit-lease-back-btn {
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 22px;
+    padding: 7px 0;
+    border: 0;
     background: transparent;
-    color: #2563eb;
+    color: #475569;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    padding: 0;
-    margin-bottom: 18px;
+    transition: color 0.2s ease;
 }
 
 .edit-lease-back-btn:hover {
-    color: #1d4ed8;
+    color: #2563eb;
+}
+
+.edit-lease-back-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.edit-lease-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.edit-lease-eyebrow {
+    margin-bottom: 8px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 1.1px;
 }
 
 .edit-lease-header h1 {
     margin: 0;
     color: #0f172a;
-    font-size: 30px;
-    font-weight: 700;
+    font-size: clamp(25px, 3vw, 32px);
+    font-weight: 750;
+    letter-spacing: -0.8px;
+    line-height: 1.2;
+}
+
+.edit-lease-header h1 span {
+    color: #64748b;
+    font-weight: 600;
 }
 
 .edit-lease-header p {
-    margin: 7px 0 0;
+    margin: 9px 0 0;
     color: #64748b;
     font-size: 14px;
+    line-height: 1.6;
 }
 
-.edit-lease-form {
-    max-width: 900px;
-    margin: 0 auto;
+.edit-lease-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 9px 13px;
+    border: 1px solid #dbeafe;
+    border-radius: 30px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: capitalize;
 }
 
-.edit-lease-section {
-    margin-bottom: 20px;
-    padding: 24px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
+.edit-status-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: #2563eb;
 }
 
-.edit-section-heading {
-    margin-bottom: 22px;
-}
-
-.edit-section-heading h2 {
-    margin: 0;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 650;
-}
-
-.edit-section-heading p {
-    margin: 6px 0 0;
-    color: #64748b;
+.edit-lease-error {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 0 0 20px;
+    padding: 13px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 11px;
+    background: #fef2f2;
+    color: #b91c1c;
     font-size: 13px;
     line-height: 1.5;
 }
 
+.edit-lease-error button {
+    flex: 0 0 auto;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: #991b1b;
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.edit-lease-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.edit-lease-section {
+    padding: 25px;
+    border: 1px solid #e5eaf1;
+    border-radius: 15px;
+    background: #ffffff;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.025);
+}
+
+.edit-section-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-bottom: 23px;
+}
+
+.edit-section-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.edit-section-heading h2 {
+    margin: 1px 0 5px;
+    color: #0f172a;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+}
+
+.edit-section-heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
 .edit-readonly-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
 }
 
 .edit-readonly-item {
+    min-width: 0;
     padding: 16px;
+    border: 1px solid #e8edf4;
+    border-radius: 11px;
     background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
 }
 
-.edit-readonly-item span {
+.edit-readonly-item > span {
     display: block;
-    margin-bottom: 6px;
+    margin-bottom: 9px;
     color: #64748b;
-    font-size: 12px;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.7px;
 }
 
-.edit-readonly-item strong {
-    color: #0f172a;
+.edit-readonly-item > strong {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: #1e293b;
     font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.edit-readonly-item > strong svg {
+    flex: 0 0 auto;
+    color: #64748b;
+}
+
+.edit-readonly-item > small {
+    display: block;
+    margin-top: 7px;
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.edit-readonly-item .edit-readonly-status {
+    color: #334155;
+    text-transform: capitalize;
+}
+
+.edit-readonly-status .edit-status-dot {
+    background: #2563eb;
 }
 
 .edit-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 22px;
 }
 
 .edit-form-group {
     display: flex;
+    min-width: 0;
     flex-direction: column;
 }
 
 .edit-form-group label {
-    margin-bottom: 7px;
-    color: #0f172a;
-    font-size: 14px;
-    font-weight: 600;
+    margin-bottom: 9px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 650;
 }
 
 .edit-form-group label span {
-    margin-left: 4px;
+    margin-left: 3px;
     color: #dc2626;
 }
 
 .edit-form-group input {
+    display: block;
     width: 100%;
+    min-width: 0;
+    height: 46px;
     box-sizing: border-box;
-    padding: 11px 13px;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
+    padding: 0 13px;
+    border: 1px solid #dbe2ea;
+    border-radius: 9px;
+    outline: none;
     background: #ffffff;
     color: #0f172a;
+    font-family: inherit;
     font-size: 14px;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.edit-form-group input::placeholder {
+    color: #a0aaba;
+}
+
+.edit-form-group input:hover {
+    border-color: #b8c4d3;
 }
 
 .edit-form-group input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.edit-form-group input[aria-invalid="true"] {
+    border-color: #ef4444;
+    background: #fffafa;
 }
 
 .edit-input-prefix {
     position: relative;
 }
 
-.edit-input-prefix span {
+.edit-input-prefix > span {
     position: absolute;
-    left: 13px;
     top: 50%;
-    transform: translateY(-50%);
+    left: 14px;
+    z-index: 1;
     color: #64748b;
     font-size: 14px;
+    font-weight: 600;
     pointer-events: none;
+    transform: translateY(-50%);
 }
 
 .edit-input-prefix input {
-    padding-left: 30px;
+    padding-left: 34px;
 }
 
 .edit-field-error {
-    margin-top: 6px;
+    display: block;
+    margin-top: 7px;
     color: #dc2626;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.edit-field-hint {
+    display: block;
+    margin-top: 8px;
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.edit-lease-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 4px 0 0;
+}
+
+.edit-lease-footer-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
     font-size: 12px;
 }
 
-.edit-lease-error {
-    max-width: 900px;
-    margin: 0 auto 20px;
-    padding: 12px 16px;
-    border: 1px solid #fecaca;
-    border-radius: 10px;
-    background: #fef2f2;
-    color: #b91c1c;
-    font-size: 14px;
+.edit-lease-footer-note svg {
+    flex: 0 0 auto;
+    color: #16a34a;
 }
 
 .edit-lease-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    padding: 4px 0 30px;
+    gap: 11px;
 }
 
 .edit-cancel-btn,
 .edit-save-btn {
-    min-width: 130px;
-    padding: 11px 18px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 132px;
+    padding: 0 19px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
     cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
 }
 
 .edit-cancel-btn {
-    border: 1px solid #e2e8f0;
+    border: 1px solid #dbe2ea;
     background: #ffffff;
     color: #475569;
 }
 
-.edit-cancel-btn:hover {
+.edit-cancel-btn:hover:not(:disabled) {
+    border-color: #cbd5e1;
     background: #f8fafc;
 }
 
 .edit-save-btn {
-    border: none;
+    border: 1px solid #2563eb;
     background: #2563eb;
     color: #ffffff;
+    box-shadow: 0 3px 7px rgba(37, 99, 235, 0.15);
 }
 
-.edit-save-btn:hover {
+.edit-save-btn:hover:not(:disabled) {
+    border-color: #1d4ed8;
     background: #1d4ed8;
+    box-shadow: 0 5px 12px rgba(37, 99, 235, 0.2);
+    transform: translateY(-1px);
 }
 
 .edit-cancel-btn:disabled,
 .edit-save-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+    transform: none;
 }
 
-.edit-lease-loading,
-.edit-lease-error-card {
-    max-width: 600px;
-    margin: 80px auto;
-    padding: 40px;
+.edit-lease-state-card {
+    display: flex;
+    width: min(100% - 32px, 470px);
+    flex-direction: column;
+    align-items: center;
+    margin: 90px auto;
+    padding: 38px 30px;
+    border: 1px solid #e5eaf1;
+    border-radius: 16px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
     text-align: center;
 }
 
-.edit-lease-loading {
-    color: #64748b;
+.edit-lease-state-icon {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 15px;
+    color: #2563eb;
 }
 
-.edit-lease-error-card h2 {
-    margin: 0 0 10px;
+.edit-lease-state-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 17px;
+    border-radius: 15px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.edit-lease-state-icon-wrap svg {
+    width: 24px;
+    height: 24px;
+}
+
+.edit-lease-state-icon-wrap.error {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.edit-lease-state-icon-wrap.warning {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.edit-lease-state-card h2 {
+    margin: 0 0 9px;
     color: #0f172a;
+    font-size: 20px;
+    font-weight: 700;
 }
 
-.edit-lease-error-card p {
-    margin: 0 0 24px;
+.edit-lease-state-card p {
+    max-width: 350px;
+    margin: 0 0 22px;
     color: #64748b;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.65;
 }
 
-.edit-lease-error-card button {
-    border: none;
-    border-radius: 10px;
-    padding: 11px 18px;
-    background: #2563eb;
-    color: #ffffff;
-    font-weight: 600;
-    cursor: pointer;
+.edit-lease-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.spinning {
+    animation: edit-lease-spin 1s linear infinite;
+}
+
+@keyframes edit-lease-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @media (max-width: 768px) {
-
     .edit-lease-page {
-        padding: 20px 16px;
+        padding: 24px 17px 40px;
+    }
+
+    .edit-lease-section {
+        padding: 21px;
+    }
+
+    .edit-readonly-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .edit-lease-footer {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .edit-lease-actions {
+        width: 100%;
+    }
+
+    .edit-cancel-btn,
+    .edit-save-btn {
+        flex: 1;
+    }
+}
+
+@media (max-width: 540px) {
+    .edit-lease-page {
+        padding: 18px 13px 32px;
+    }
+
+    .edit-lease-header {
+        margin-bottom: 20px;
+    }
+
+    .edit-lease-back-btn {
+        margin-bottom: 17px;
+    }
+
+    .edit-lease-title-row {
+        flex-direction: column;
+        gap: 13px;
     }
 
     .edit-lease-header h1 {
         font-size: 25px;
     }
 
+    .edit-lease-header p {
+        font-size: 13px;
+    }
+
     .edit-lease-section {
-        padding: 20px;
+        padding: 18px 15px;
+        border-radius: 12px;
+    }
+
+    .edit-section-heading {
+        gap: 10px;
+        margin-bottom: 19px;
+    }
+
+    .edit-section-icon {
+        width: 38px;
+        height: 38px;
+        flex-basis: 38px;
+        border-radius: 10px;
+    }
+
+    .edit-section-heading h2 {
+        font-size: 15px;
+    }
+
+    .edit-section-heading p {
+        font-size: 12px;
     }
 
     .edit-readonly-grid,
     .edit-form-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 13px;
+    }
+
+    .edit-readonly-item {
+        padding: 14px;
+    }
+
+    .edit-form-group input {
+        height: 45px;
+        font-size: 16px;
     }
 
     .edit-lease-actions {
@@ -274,5 +591,32 @@
     .edit-cancel-btn,
     .edit-save-btn {
         width: 100%;
+        min-height: 46px;
+        flex: auto;
+    }
+
+    .edit-lease-state-card {
+        margin: 55px auto;
+        padding: 30px 20px;
+    }
+
+    .edit-lease-state-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .edit-lease-state-actions button {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .edit-lease-page *,
+    .edit-lease-page *::before,
+    .edit-lease-page *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

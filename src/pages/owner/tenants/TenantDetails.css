@@ -1,82 +1,241 @@
+
 .tenant-details-page {
     min-height: 100%;
-    padding: 28px;
-    background: #f8fafc;
+    padding: 28px 30px 42px;
+    background: #f5f7fb;
+    color: #172033;
 }
 
-/* =========================
-   HEADER
-========================= */
+.tenant-details-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+}
+
+/* Header */
 
 .tenant-details-header {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: 20px;
     margin-bottom: 24px;
 }
 
+.tenant-details-heading {
+    min-width: 0;
+}
+
 .tenant-back-btn {
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    margin-bottom: 18px;
+    border: 0;
     background: transparent;
-    color: #64748b;
-    font-size: 14px;
-    font-weight: 600;
+    color: #65738a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
     cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .tenant-back-btn:hover {
     color: #2563eb;
 }
 
+.tenant-details-heading h1 {
+    margin: 0 0 5px;
+    color: #17243b;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+}
+
+.tenant-details-heading p {
+    margin: 0;
+    color: #7b8799;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
 .tenant-details-actions {
     display: flex;
-    gap: 10px;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.tenant-refresh-btn,
+.tenant-edit-btn,
+.tenant-deactivate-btn {
+    display: inline-flex;
+    min-height: 41px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.tenant-refresh-btn {
+    width: 41px;
+    padding: 0;
+    border-color: #dce3ed;
+    background: #ffffff;
+    color: #53627a;
+}
+
+.tenant-refresh-btn:hover:not(:disabled) {
+    border-color: #b8c8e2;
+    background: #f8faff;
+    color: #2563eb;
 }
 
 .tenant-edit-btn {
-    border: none;
-    border-radius: 10px;
-    padding: 11px 18px;
-    background: #2563eb;
+    border-color: #2861d7;
+    background: #2861d7;
     color: #ffffff;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(40, 97, 215, 0.13);
 }
 
 .tenant-edit-btn:hover {
-    background: #1d4ed8;
+    border-color: #1f50bd;
+    background: #1f50bd;
 }
 
-/* =========================
-   PROFILE CARD
-========================= */
+.tenant-deactivate-btn {
+    border-color: #f4cccc;
+    background: #fff7f7;
+    color: #c53d3d;
+}
+
+.tenant-deactivate-btn:hover:not(:disabled) {
+    border-color: #e9aaaa;
+    background: #fff0f0;
+}
+
+.tenant-refresh-btn:disabled,
+.tenant-edit-btn:disabled,
+.tenant-deactivate-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tenant-refresh-btn:active:not(:disabled),
+.tenant-edit-btn:active:not(:disabled),
+.tenant-deactivate-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+/* Alerts */
+
+.tenant-details-alert,
+.tenant-details-success {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 15px;
+    margin-bottom: 17px;
+    border: 1px solid;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.tenant-details-alert {
+    border-color: #fecaca;
+    background: #fff5f5;
+    color: #b42318;
+}
+
+.tenant-details-success {
+    border-color: #bbebd0;
+    background: #f0fdf5;
+    color: #167346;
+}
+
+.tenant-details-alert > svg,
+.tenant-details-success > svg {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+.tenant-details-alert span,
+.tenant-details-success span {
+    flex: 1;
+    min-width: 0;
+}
+
+.tenant-details-alert button,
+.tenant-details-success button {
+    display: grid;
+    flex: 0 0 auto;
+    width: 25px;
+    height: 25px;
+    place-items: center;
+    padding: 0;
+    margin: -4px -5px 0 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.tenant-details-alert button:hover,
+.tenant-details-success button:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+/* Profile */
 
 .tenant-profile-card {
     display: flex;
     align-items: center;
-    gap: 18px;
-    margin-bottom: 24px;
-    padding: 24px;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 25px 27px;
+    margin-bottom: 21px;
+    border: 1px solid #e5eaf2;
+    border-radius: 15px;
     background: #ffffff;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.025);
+}
+
+.tenant-profile-main {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 17px;
 }
 
 .tenant-profile-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72px;
-    height: 72px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: #eff6ff;
-    color: #2563eb;
-    font-size: 26px;
-    font-weight: 700;
+    display: grid;
+    width: 68px;
+    height: 68px;
+    flex: 0 0 68px;
+    place-items: center;
+    border: 1px solid #dce8ff;
+    border-radius: 18px;
+    background: #eff5ff;
+    color: #2c62c9;
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: 0.5px;
 }
 
 .tenant-profile-info {
@@ -87,309 +246,498 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 11px;
 }
 
-.tenant-profile-name-row h1 {
+.tenant-profile-name-row h2 {
     margin: 0;
-    color: #0f172a;
-    font-size: 26px;
+    color: #1b2940;
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -0.5px;
+    overflow-wrap: anywhere;
+}
+
+.tenant-profile-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 17px;
+    margin-top: 10px;
+    color: #75839a;
+    font-size: 12px;
+}
+
+.tenant-profile-meta span {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+
+.tenant-profile-meta svg {
+    flex: 0 0 auto;
+    color: #91a0b6;
+}
+
+.tenant-profile-side {
+    display: flex;
+    min-width: 170px;
+    flex-direction: column;
+    gap: 5px;
+    padding-left: 24px;
+    border-left: 1px solid #edf0f5;
+}
+
+.tenant-profile-side-label {
+    color: #8994a5;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.tenant-profile-side strong {
+    color: #2b3b54;
+    font-size: 13px;
     font-weight: 700;
 }
 
-.tenant-profile-info p {
-    margin: 6px 0 0;
-    color: #64748b;
-    font-size: 13px;
+.tenant-profile-side-caption {
+    color: #8b96a7;
+    font-size: 11px;
+    line-height: 1.5;
 }
 
-/* =========================
-   STATUS
-========================= */
+/* Status */
 
 .tenant-detail-status {
     display: inline-flex;
     width: fit-content;
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 30px;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.35px;
+    white-space: nowrap;
 }
 
 .tenant-detail-status.active {
-    background: #dcfce7;
-    color: #166534;
+    border-color: #c9ecd7;
+    background: #effaf3;
+    color: #18834b;
 }
 
 .tenant-detail-status.inactive {
-    background: #f1f5f9;
-    color: #475569;
+    border-color: #e2e6ec;
+    background: #f4f5f7;
+    color: #667085;
 }
 
-/* =========================
-   DETAILS GRID
-========================= */
+.tenant-detail-status.unknown {
+    border-color: #e5e7eb;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.tenant-status-dot {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* Information cards */
 
 .tenant-details-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    align-items: stretch;
+    gap: 17px;
 }
 
 .tenant-details-card {
-    border: 1px solid #e2e8f0;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #e6ebf2;
     border-radius: 14px;
     background: #ffffff;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 3px 11px rgba(15, 23, 42, 0.02);
 }
 
 .tenant-section-header {
-    padding: 18px 20px;
-    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.tenant-section-icon {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    place-items: center;
+    border-radius: 10px;
+    background: #f0f5ff;
+    color: #3567d6;
 }
 
 .tenant-section-header h2 {
+    margin: 0 0 3px;
+    color: #24334b;
+    font-size: 14px;
+    font-weight: 720;
+}
+
+.tenant-section-header p {
     margin: 0;
-    color: #0f172a;
-    font-size: 16px;
-    font-weight: 700;
+    color: #8994a5;
+    font-size: 11px;
+    line-height: 1.45;
 }
 
 .tenant-detail-list {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 20px;
+    gap: 0;
+    padding: 5px 19px;
 }
 
 .tenant-detail-item {
     display: flex;
-    align-items: center;
+    min-width: 0;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid #f0f2f6;
 }
 
-.tenant-detail-item > span:first-child {
-    color: #64748b;
-    font-size: 13px;
+.tenant-detail-item:last-child {
+    border-bottom: 0;
+}
+
+.tenant-detail-label {
+    display: inline-flex;
+    min-width: 105px;
+    align-items: center;
+    gap: 7px;
+    color: #77849a;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.tenant-detail-label svg {
+    flex: 0 0 auto;
+    color: #9aa6b8;
 }
 
 .tenant-detail-item strong {
     max-width: 65%;
-    overflow: hidden;
-    color: #0f172a;
-    font-size: 14px;
-    font-weight: 600;
+    color: #29384f;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.55;
     text-align: right;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
-/* =========================
-   LOADING
-========================= */
+.tenant-detail-item.is-multiline {
+    align-items: flex-start;
+}
+
+.tenant-detail-item.is-multiline strong {
+    max-width: 68%;
+    white-space: pre-wrap;
+}
+
+/* Footer */
+
+.tenant-details-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 2px 0;
+    color: #8a96a7;
+    font-size: 11px;
+}
+
+.tenant-details-footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.tenant-details-footer svg {
+    flex: 0 0 auto;
+    color: #7c9bca;
+}
+
+/* Loading and state screens */
 
 .tenant-details-loading {
     display: flex;
+    min-height: 380px;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 350px;
-    color: #64748b;
-    font-size: 14px;
-}
-
-/* =========================
-   ERROR
-========================= */
-
-.tenant-details-error {
-    max-width: 520px;
-    margin: 60px auto;
-    padding: 32px;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
+    padding: 30px;
+    border: 1px solid #e6ebf2;
+    border-radius: 15px;
     background: #ffffff;
     text-align: center;
 }
 
-.tenant-details-error h3 {
-    margin: 0 0 8px;
-    color: #0f172a;
-    font-size: 18px;
+.tenant-details-loading h2 {
+    margin: 16px 0 6px;
+    color: #27364d;
+    font-size: 17px;
 }
 
-.tenant-details-error p {
-    margin: 0 0 22px;
-    color: #64748b;
-    font-size: 14px;
+.tenant-details-loading p {
+    margin: 0;
+    color: #8591a3;
+    font-size: 12px;
+}
+
+.tenant-details-spinner {
+    animation: tenant-details-spin 1s linear infinite;
+}
+
+@keyframes tenant-details-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.tenant-details-state-card {
+    display: flex;
+    max-width: 480px;
+    flex-direction: column;
+    align-items: center;
+    padding: 38px 30px;
+    margin: 65px auto;
+    border: 1px solid #e6ebf2;
+    border-radius: 15px;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.035);
+    text-align: center;
+}
+
+.tenant-state-icon {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    margin-bottom: 17px;
+    border-radius: 15px;
+    background: #eff5ff;
+    color: #3567d6;
+}
+
+.tenant-state-icon-error {
+    background: #fff1f1;
+    color: #c43d3d;
+}
+
+.tenant-details-state-card h2 {
+    margin: 0 0 8px;
+    color: #24334b;
+    font-size: 19px;
+}
+
+.tenant-details-state-card p {
+    margin: 0 0 21px;
+    color: #77849a;
+    font-size: 13px;
+    line-height: 1.65;
 }
 
 .tenant-details-error-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
+    gap: 9px;
 }
 
-.tenant-details-error-actions button {
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 9px 14px;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 13px;
-    font-weight: 600;
+.tenant-details-primary-btn,
+.tenant-details-secondary-btn {
+    display: inline-flex;
+    min-height: 41px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
     cursor: pointer;
 }
 
-.tenant-details-error-actions button:first-child {
-    border-color: #2563eb;
-    background: #2563eb;
+.tenant-details-primary-btn {
+    border-color: #2861d7;
+    background: #2861d7;
     color: #ffffff;
 }
 
-/* =========================
-   RESPONSIVE
-========================= */
-
-@media (max-width: 800px) {
-    .tenant-details-page {
-        padding: 20px 16px;
-    }
-
-    .tenant-details-grid {
-        grid-template-columns: 1fr;
-    }
+.tenant-details-primary-btn:hover {
+    background: #1f50bd;
 }
 
-@media (max-width: 600px) {
-    .tenant-details-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .tenant-details-actions {
-        width: 100%;
-    }
-
-    .tenant-edit-btn {
-        width: 100%;
-    }
-
-    .tenant-profile-card {
-        align-items: flex-start;
-    }
-
-    .tenant-profile-name-row h1 {
-        font-size: 22px;
-    }
-
-    .tenant-detail-item {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 5px;
-    }
-
-    .tenant-detail-item strong {
-        max-width: 100%;
-        text-align: left;
-    }
-
-    .tenant-details-error-actions {
-        flex-direction: column;
-    }
+.tenant-details-secondary-btn {
+    border-color: #dce2eb;
+    background: #ffffff;
+    color: #536178;
 }
 
-.tenant-details-actions {
-    display: flex;
-    gap: 12px;
-    align-items: center;
+.tenant-details-secondary-btn:hover {
+    background: #f8fafc;
 }
 
-.tenant-deactivate-btn {
-    border: 1px solid #fecaca;
-    background: #fef2f2;
-    color: #dc2626;
-    padding: 10px 16px;
-    border-radius: 9px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.tenant-deactivate-btn:hover {
-    background: #fee2e2;
-}
+/* Deactivate confirmation */
 
 .tenant-confirm-overlay {
     position: fixed;
+    z-index: 1100;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow-y: auto;
     padding: 20px;
-    z-index: 1000;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(3px);
+    animation: tenant-overlay-in 0.16s ease-out;
 }
 
 .tenant-confirm-dialog {
+    position: relative;
     width: 100%;
     max-width: 440px;
+    padding: 27px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 16px;
     background: #ffffff;
-    border-radius: 14px;
-    padding: 28px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+    box-shadow: 0 22px 65px rgba(15, 23, 42, 0.22);
+    animation: tenant-dialog-in 0.18s ease-out;
+}
+
+.tenant-confirm-icon {
+    display: grid;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    margin-bottom: 17px;
+    border-radius: 13px;
+    background: #fff1f1;
+    color: #d14343;
+}
+
+.tenant-confirm-close {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #7b8798;
+    cursor: pointer;
+}
+
+.tenant-confirm-close:hover:not(:disabled) {
+    background: #f3f5f8;
+    color: #344158;
+}
+
+.tenant-confirm-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .tenant-confirm-dialog h2 {
-    margin: 0 0 12px;
-    color: #0f172a;
-    font-size: 21px;
+    margin: 0 0 10px;
+    color: #202e44;
+    font-size: 20px;
+    font-weight: 750;
 }
 
-.tenant-confirm-dialog p {
-    color: #475569;
-    line-height: 1.6;
+.tenant-confirm-description {
+    margin: 0 0 15px;
+    color: #68768b;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.tenant-confirm-description strong {
+    color: #344158;
 }
 
 .tenant-confirm-warning {
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    color: #92400e !important;
-    padding: 12px;
-    border-radius: 8px;
-    font-size: 13px;
+    padding: 12px 13px;
+    margin: 0;
+    border: 1px solid #f3dfb5;
+    border-radius: 9px;
+    background: #fffaf0;
+    color: #94671d;
+    font-size: 11px;
+    line-height: 1.65;
 }
 
 .tenant-confirm-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    margin-top: 24px;
+    gap: 9px;
+    margin-top: 22px;
 }
 
 .tenant-confirm-cancel,
 .tenant-confirm-deactivate {
-    padding: 10px 16px;
+    display: inline-flex;
+    min-height: 41px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 15px;
+    border: 1px solid transparent;
     border-radius: 9px;
-    font-size: 14px;
-    font-weight: 600;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
     cursor: pointer;
 }
 
 .tenant-confirm-cancel {
+    border-color: #dce2eb;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
-    color: #334155;
+    color: #536178;
+}
+
+.tenant-confirm-cancel:hover:not(:disabled) {
+    background: #f8fafc;
 }
 
 .tenant-confirm-deactivate {
-    background: #dc2626;
-    border: 1px solid #dc2626;
+    border-color: #d33c3c;
+    background: #d33c3c;
     color: #ffffff;
 }
 
-.tenant-confirm-deactivate:hover {
-    background: #b91c1c;
+.tenant-confirm-deactivate:hover:not(:disabled) {
+    border-color: #b92e2e;
+    background: #b92e2e;
 }
 
 .tenant-confirm-cancel:disabled,
@@ -398,21 +746,260 @@
     cursor: not-allowed;
 }
 
-@media (max-width: 640px) {
+@keyframes tenant-overlay-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes tenant-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(7px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Responsive */
+
+@media (max-width: 1000px) {
+    .tenant-details-page {
+        padding: 24px 22px 36px;
+    }
+
+    .tenant-profile-card {
+        padding: 22px;
+    }
+
+    .tenant-details-grid {
+        gap: 14px;
+    }
+
+    .tenant-detail-list {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+
+    .tenant-section-header {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+}
+
+@media (max-width: 760px) {
+    .tenant-details-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tenant-profile-side {
+        min-width: 145px;
+    }
+}
+
+@media (max-width: 600px) {
+    .tenant-details-page {
+        padding: 19px 14px 30px;
+    }
+
+    .tenant-details-header {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 17px;
+        margin-bottom: 19px;
+    }
+
+    .tenant-back-btn {
+        margin-bottom: 15px;
+    }
+
+    .tenant-details-heading h1 {
+        font-size: 23px;
+    }
+
+    .tenant-details-heading p {
+        font-size: 12px;
+    }
+
     .tenant-details-actions {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr);
+        justify-content: stretch;
+        gap: 8px;
+    }
+
+    .tenant-refresh-btn,
+    .tenant-edit-btn,
+    .tenant-deactivate-btn {
+        width: 100%;
+        min-height: 43px;
+        padding: 0 9px;
+        font-size: 11px;
+    }
+
+    .tenant-refresh-btn {
+        width: 42px;
+    }
+
+    .tenant-profile-card {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 17px;
+        padding: 19px 17px;
+        margin-bottom: 15px;
+    }
+
+    .tenant-profile-main {
+        width: 100%;
+        gap: 12px;
+    }
+
+    .tenant-profile-avatar {
+        width: 54px;
+        height: 54px;
+        flex-basis: 54px;
+        border-radius: 14px;
+        font-size: 19px;
+    }
+
+    .tenant-profile-name-row {
+        gap: 8px;
+    }
+
+    .tenant-profile-name-row h2 {
+        font-size: 18px;
+    }
+
+    .tenant-profile-meta {
+        gap: 7px;
+        margin-top: 8px;
+        font-size: 11px;
+    }
+
+    .tenant-profile-side {
+        width: 100%;
+        min-width: 0;
+        padding: 13px 0 0;
+        border-top: 1px solid #edf0f5;
+        border-left: 0;
+    }
+
+    .tenant-details-grid {
+        gap: 12px;
+    }
+
+    .tenant-section-header {
+        padding: 15px;
+    }
+
+    .tenant-detail-list {
+        padding: 4px 15px;
+    }
+
+    .tenant-detail-item {
+        gap: 10px;
+        padding: 12px 0;
+    }
+
+    .tenant-detail-label {
+        min-width: 105px;
+        font-size: 11px;
+    }
+
+    .tenant-detail-item strong {
+        max-width: 62%;
+        font-size: 12px;
+    }
+
+    .tenant-detail-item.is-multiline strong {
+        max-width: 62%;
+    }
+
+    .tenant-details-footer {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 15px;
+        font-size: 10px;
+    }
+
+    .tenant-details-state-card {
+        padding: 30px 18px;
+        margin: 35px auto;
+    }
+
+    .tenant-details-error-actions {
         width: 100%;
         flex-direction: column;
     }
 
-    .tenant-details-actions button {
+    .tenant-details-primary-btn,
+    .tenant-details-secondary-btn {
         width: 100%;
+    }
+
+    .tenant-confirm-dialog {
+        padding: 22px 18px;
     }
 
     .tenant-confirm-actions {
         flex-direction: column-reverse;
     }
 
-    .tenant-confirm-actions button {
+    .tenant-confirm-cancel,
+    .tenant-confirm-deactivate {
         width: 100%;
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 380px) {
+    .tenant-details-page {
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+
+    .tenant-details-actions {
+        grid-template-columns: 40px minmax(0, 1fr);
+    }
+
+    .tenant-deactivate-btn {
+        grid-column: 2;
+    }
+
+    .tenant-edit-btn {
+        grid-column: 2;
+    }
+
+    .tenant-profile-name-row h2 {
+        font-size: 16px;
+    }
+
+    .tenant-detail-item {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .tenant-detail-item strong,
+    .tenant-detail-item.is-multiline strong {
+        max-width: 100%;
+        text-align: left;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tenant-details-page *,
+    .tenant-details-page *::before,
+    .tenant-details-page *::after,
+    .tenant-confirm-overlay,
+    .tenant-confirm-dialog {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

@@ -1,209 +1,243 @@
-import { useState } from "react";
 
+import { useRef, useState } from "react";
 import { Eye, EyeOff, LockKeyhole, Loader2, Mail } from "lucide-react";
-
 import { Link, useLocation, useNavigate } from "react-router-dom";
-
 import { useAuth } from "../../context/AuthContext";
-
 import "./Login.css";
 
 const Login = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { login } = useAuth();
 
-  const { login } = useAuth();
+    const [formData, setFormData] = useState({
+        email: "",
+        password: "",
+    });
+    const [errors, setErrors] = useState({});
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
+    const submitLockRef = useRef(false);
+    const registrationSuccess = location.state?.registrationSuccess || "";
 
-  const [error, setError] = useState("");
+    const handleChange = (event) => {
+        const { name, value } = event.target;
 
-  const [loading, setLoading] = useState(false);
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value,
+        }));
 
-  const [showPassword, setShowPassword] = useState(false);
+        setErrors((previous) => ({
+            ...previous,
+            [name]: "",
+        }));
 
-  const registrationSuccess = location.state?.registrationSuccess || "";
+        setError("");
+    };
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
+    const validate = () => {
+        const nextErrors = {};
+        const email = formData.email.trim();
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+        if (!email) {
+            nextErrors.email = "Email is required.";
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            nextErrors.email = "Please enter a valid email address.";
+        }
 
-    setError("");
-  };
+        if (!formData.password) {
+            nextErrors.password = "Password is required.";
+        }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+        setErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
+    };
 
-    setError("");
+    const getDashboardPath = (role) => {
+        switch (role) {
+            case "OWNER":
+            case "MANAGER":
+                return "/owner/dashboard";
 
-    if (!formData.email.trim()) {
-      setError("Email is required");
+            case "TENANT":
+                return "/tenant/dashboard";
 
-      return;
-    }
+            case "SUPER_ADMIN":
+            case "ADMIN":
+                return "/admin/dashboard";
 
-    if (!formData.password) {
-      setError("Password is required");
+            default:
+                return "/unauthorized";
+        }
+    };
 
-      return;
-    }
+    const handleSubmit = async (event) => {
+        event.preventDefault();
 
-    setLoading(true);
+        if (submitLockRef.current || loading) return;
 
-    try {
-      const authenticatedUser = await login({
-        email: formData.email.trim().toLowerCase(),
+        setError("");
 
-        password: formData.password,
-      });
+        if (!validate()) return;
 
-      if (
-        authenticatedUser.role === "OWNER" ||
-        authenticatedUser.role === "MANAGER"
-      ) {
-        navigate("/owner/dashboard", { replace: true });
-      } else if (authenticatedUser.role === "TENANT") {
-        navigate("/tenant/dashboard", { replace: true });
-      } else if (
-        authenticatedUser.role === "SUPER_ADMIN" ||
-        authenticatedUser.role === "ADMIN"
-      ) {
-        navigate("/admin/dashboard", { replace: true });
-      } else {
-        navigate("/unauthorized", { replace: true });
-      }
-    } catch (error) {
-      if (error.response?.status === 401) {
-        setError("Invalid email or password.");
-      } else {
-        setError(
-          error.response?.data?.message || "Login failed. Please try again.",
-        );
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+        submitLockRef.current = true;
+        setLoading(true);
 
-  return (
-    <div className="login-page">
-      <div className="login-card">
-        {/* Header */}
+        try {
+            const authenticatedUser = await login({
+                email: formData.email.trim().toLowerCase(),
+                password: formData.password,
+            });
 
-        <div className="login-header">
-          <div className="login-logo">
-            <LockKeyhole size={22} />
-          </div>
+            if (!authenticatedUser?.role) {
+                throw new Error("Unable to identify your account role. Please contact support.");
+            }
 
-          <h1>Welcome to RentFlow</h1>
+            navigate(getDashboardPath(authenticatedUser.role), {
+                replace: true,
+            });
+        } catch (err) {
+            if (err.response?.status === 401) {
+                setError("Invalid email or password.");
+            } else {
+                setError(
+                    err.response?.data?.message ||
+                    err.message ||
+                    "Login failed. Please try again."
+                );
+            }
+        } finally {
+            submitLockRef.current = false;
+            setLoading(false);
+        }
+    };
 
-          <p>Sign in to your account</p>
-        </div>
+    return (
+        <main className="login-page">
+            <section className="login-card">
+                <header className="login-header">
+                    <div className="login-logo" aria-hidden="true">
+                        <LockKeyhole size={23} />
+                    </div>
 
-        {/* Registration Success */}
+                    <span className="login-eyebrow">RENTFLOW ACCOUNT</span>
+                    <h1>Welcome back</h1>
+                    <p>Sign in to manage your rental operations.</p>
+                </header>
 
-        {registrationSuccess && (
-          <div className="login-success" role="status">
-            {registrationSuccess}
-          </div>
-        )}
+                {registrationSuccess && (
+                    <div className="login-success" role="status">
+                        <span className="login-alert-icon" aria-hidden="true">✓</span>
+                        <span>{registrationSuccess}</span>
+                    </div>
+                )}
 
-        {/* Error */}
+                {error && (
+                    <div className="login-error" role="alert">
+                        <span className="login-alert-icon" aria-hidden="true">!</span>
+                        <span>{error}</span>
+                    </div>
+                )}
 
-        {error && (
-          <div className="login-error" role="alert">
-            {error}
-          </div>
-        )}
+                <form className="login-form" onSubmit={handleSubmit} noValidate>
+                    <div className="login-form-group">
+                        <label htmlFor="login-email">Email address</label>
 
-        {/* Form */}
+                        <div className={`login-input-wrapper ${errors.email ? "has-error" : ""}`}>
+                            <Mail size={18} className="login-input-icon" />
 
-        <form className="login-form" onSubmit={handleSubmit} noValidate>
-          {/* Email */}
+                            <input
+                                id="login-email"
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="you@example.com"
+                                autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck="false"
+                                disabled={loading}
+                                aria-invalid={Boolean(errors.email)}
+                                aria-describedby={errors.email ? "login-email-error" : undefined}
+                            />
+                        </div>
 
-          <div className="login-form-group">
-            <label htmlFor="email">Email address</label>
+                        {errors.email && (
+                            <span id="login-email-error" className="login-field-error">
+                                {errors.email}
+                            </span>
+                        )}
+                    </div>
 
-            <div className="login-input-wrapper">
-              <Mail size={18} className="login-input-icon" />
+                    <div className="login-form-group">
+                        <label htmlFor="login-password">Password</label>
 
-              <input
-                id="email"
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="you@example.com"
-                autoComplete="email"
-                disabled={loading}
-              />
-            </div>
-          </div>
+                        <div className="login-input-wrapper">
+                            <LockKeyhole size={18} className="login-input-icon" />
 
-          {/* Password */}
+                            <input
+                                id="login-password"
+                                type={showPassword ? "text" : "password"}
+                                name="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                placeholder="Enter your password"
+                                autoComplete="current-password"
+                                disabled={loading}
+                                aria-invalid={Boolean(errors.password)}
+                                aria-describedby={errors.password ? "login-password-error" : undefined}
+                            />
 
-          <div className="login-form-group">
-            <label htmlFor="password">Password</label>
+                            <button
+                                type="button"
+                                className="login-password-toggle"
+                                onClick={() => setShowPassword((previous) => !previous)}
+                                disabled={loading}
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                aria-pressed={showPassword}
+                            >
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                        </div>
 
-            <div className="login-input-wrapper">
-              <LockKeyhole size={18} className="login-input-icon" />
+                        {errors.password && (
+                            <span id="login-password-error" className="login-field-error">
+                                {errors.password}
+                            </span>
+                        )}
+                    </div>
 
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                disabled={loading}
-              />
+                    <button
+                        className="login-button"
+                        type="submit"
+                        disabled={loading}
+                    >
+                        {loading ? (
+                            <>
+                                <Loader2 size={18} className="login-spinner" />
+                                Signing in...
+                            </>
+                        ) : (
+                            "Sign in"
+                        )}
+                    </button>
+                </form>
 
-              <button
-                type="button"
-                className="login-password-toggle"
-                onClick={() => setShowPassword((previous) => !previous)}
-                disabled={loading}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
+                <div className="login-register">
+                    <span>Don't have an account?</span>
+                    <Link to="/register">Create an account</Link>
+                </div>
 
-          {/* Submit */}
-
-          <button className="login-button" type="submit" disabled={loading}>
-            {loading ? (
-              <>
-                <Loader2 size={18} className="login-spinner" />
-                Signing in...
-              </>
-            ) : (
-              "Sign in"
-            )}
-          </button>
-        </form>
-
-        {/* Registration */}
-
-        <div className="login-register">
-          <span>Don't have an account?</span>
-
-          <Link to="/register">Create an account</Link>
-        </div>
-
-        <div className="login-footer">RentFlow Rental Management System</div>
-      </div>
-    </div>
-  );
+                <footer className="login-footer">
+                    <span>RentFlow</span>
+                    <span>Property & Rent Management System</span>
+                </footer>
+            </section>
+        </main>
+    );
 };
 
 export default Login;
